@@ -1,0 +1,135 @@
+:root {
+    --night-deep: #070a14;
+    --night-surface: #0e1426;
+    --night-card: rgba(17, 23, 44, 0.84);
+    --night-elevated: rgba(26, 34, 64, 0.88);
+    --gold: #e5c17b;
+    --gold-bright: #f6dfab;
+    --gold-soft: #d5b983;
+    --ink-primary: #f4efe6;
+    --ink-secondary: #c9cde0;
+    --ink-muted: #8f96b3;
+    --border-subtle: rgba(229, 193, 123, 0.18);
+    --border-strong: rgba(229, 193, 123, 0.48);
+
+    --fire: #f08a65;
+    --earth: #8ac49a;
+    --air: #8ecae6;
+    --water: #9d96f5;
+
+    --status-ready: #6ed49c;
+    --status-warming: #f0c268;
+    --status-error: #f07d88;
+
+    --font-display: 'Cinzel', Georgia, serif;
+    --font-serif: 'Cormorant Garamond', Georgia, serif;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    min-width: 320px;
+    min-height: 100%;
+    background: var(--night-deep);
+    color-scheme: dark;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    background-color: var(--night-deep);
+    background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(74, 86, 168, 0.28), transparent 65%),
+        radial-gradient(circle at 18% 24%, rgba(229, 193, 123, 0.08), transparent 32%),
+        radial-gradient(circle at 84% 72%, rgba(132, 114, 232, 0.12), transparent 38%),
+        radial-gradient(1px 1px at 14% 18%, rgba(255, 255, 255, 0.55), transparent),
+        radial-gradient(1px 1px at 78% 12%, rgba(255, 255, 255, 0.45), transparent),
+        radial-gradient(1.5px 1.5px at 42% 38%, rgba(246, 223, 171, 0.45), transparent),
+        radial-gradient(1px 1px at 66% 62%, rgba(255, 255, 255, 0.35), transparent),
+        radial-gradient(1px 1px at 26% 78%, rgba(255, 255, 255, 0.4), transparent),
+        radial-gradient(1.5px 1.5px at 88% 42%, rgba(246, 223, 171, 0.35), transparent);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+:focus-visible {
+    outline: 2px solid var(--gold-bright);
+    outline-offset: 2px;
+}
+
+::selection {
+    background: var(--gold);
+    color: var(--night-deep);
+}
+
+h1,
+h2,
+h3 {
+    margin-top: 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+}
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    padding: 0.75rem 1.25rem;
+    background: #3a1420;
+    border-top: 1px solid var(--status-error);
+    color: var(--ink-primary);
+    font-size: 0.9rem;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    float: right;
+}
+
+#blazor-error-ui .reload {
+    color: var(--gold-bright);
+    margin-left: 0.5rem;
+}
+
+.error-panel {
+    max-width: 600px;
+    margin: 4rem auto;
+    padding: 2rem;
+    border-radius: 16px;
+    border: 1px solid var(--border-subtle);
+    background: var(--night-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

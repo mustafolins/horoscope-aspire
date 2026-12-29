@@ -1,0 +1,27 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Error · Astral Oracle</PageTitle>
+
+<section class="error-panel">
+    <h1>A celestial disturbance occurred</h1>
+    <p>An unexpected error interrupted this request.</p>
+
+    @if (ShowRequestId)
+    {
+        <p class="error-id">
+            <strong>Request ID:</strong> <code>@RequestId</code>
+        </p>
+    }
+</section>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}
