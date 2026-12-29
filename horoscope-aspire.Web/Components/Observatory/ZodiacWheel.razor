@@ -31,13 +31,3 @@
 
     <SignDossier Sign="ViewModel.SelectedSign" />
 </section>
-
-@code {
-    [Parameter, EditorRequired]
-    public ZodiacSelectionViewModel ViewModel { get; set; } = default!;
-
-    protected override void OnParametersSet()
-    {
-        Observe(ViewModel);
-    }
-}

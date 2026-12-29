@@ -29,16 +29,3 @@
         </div>
     </aside>
 </header>
-
-@code {
-    [Parameter, EditorRequired]
-    public DateOnly Today { get; set; }
-
-    [Parameter, EditorRequired]
-    public SidecarReadinessViewModel ViewModel { get; set; } = default!;
-
-    protected override void OnParametersSet()
-    {
-        Observe(ViewModel);
-    }
-}

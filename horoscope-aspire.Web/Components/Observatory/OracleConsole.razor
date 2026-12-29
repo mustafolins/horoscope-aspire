@@ -95,13 +95,3 @@
         </div>
     }
 </div>
-
-@code {
-    [Parameter, EditorRequired]
-    public HoroscopeObservatoryViewModel ViewModel { get; set; } = default!;
-
-    protected override void OnParametersSet()
-    {
-        Observe(ViewModel, ViewModel.Tuning, ViewModel.Readiness, ViewModel.Zodiac);
-    }
-}

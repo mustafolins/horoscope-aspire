@@ -248,24 +248,3 @@
         </div>
     }
 </section>
-
-@code {
-    [Parameter, EditorRequired]
-    public OracleQuestionViewModel ViewModel { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public ZodiacSelectionViewModel Zodiac { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public SidecarReadinessViewModel Readiness { get; set; } = default!;
-
-    protected override void OnParametersSet()
-    {
-        Observe(ViewModel, Zodiac, Readiness);
-    }
-
-    private void OnQuestionInput(ChangeEventArgs args)
-    {
-        ViewModel.SetQuestion(args.Value?.ToString());
-    }
-}

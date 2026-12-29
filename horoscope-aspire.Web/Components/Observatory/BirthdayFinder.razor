@@ -1,5 +1,4 @@
 @inherits ViewModelComponentBase
-@using System.Globalization
 
 <div class="birthday-finder" role="group" aria-label="Birthday quick-finder">
     <span class="finder-label">Birthday Quick-Finder</span>
@@ -35,29 +34,3 @@
         <p class="finder-feedback" aria-live="polite">@ViewModel.BirthdayMatchMessage</p>
     }
 </div>
-
-@code {
-    [Parameter, EditorRequired]
-    public ZodiacSelectionViewModel ViewModel { get; set; } = default!;
-
-    protected override void OnParametersSet()
-    {
-        Observe(ViewModel);
-    }
-
-    private void OnBirthMonthChanged(ChangeEventArgs args)
-    {
-        if (int.TryParse(args.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var month))
-        {
-            ViewModel.SetBirthMonth(month);
-        }
-    }
-
-    private void OnBirthDayChanged(ChangeEventArgs args)
-    {
-        if (int.TryParse(args.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var day))
-        {
-            ViewModel.SetBirthDay(day);
-        }
-    }
-}
