@@ -1,0 +1,44 @@
+@inherits ViewModelComponentBase
+
+<header class="observatory-hero" aria-labelledby="observatory-title">
+    <div class="hero-copy">
+        <p class="hero-date">
+            <span class="hero-star" aria-hidden="true">✦</span>
+            <time datetime="@Today.ToString("yyyy-MM-dd")">@Today.ToString("dddd, MMMM d, yyyy")</time>
+        </p>
+        <h1 id="observatory-title">Celestial Observatory</h1>
+        <p class="hero-lead">
+            Select your zodiac sign and astrological focus to summon a bespoke reading from
+            <code>shahp7575/gpt2-horoscopes</code>.
+        </p>
+    </div>
+
+    <aside class="sidecar-panel" aria-label="Model sidecar readiness">
+        <div class="readiness-badge @ViewModel.StatusClass" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="status-copy">
+                <span class="status-label">Sidecar · @ViewModel.StatusLabel</span>
+                <span class="status-subtext">@ViewModel.Subtext</span>
+            </span>
+            @if (ViewModel.Status == SidecarStatus.Offline)
+            {
+                <button type="button" class="status-retry" @onclick="ViewModel.RetryAsync">
+                    Retry
+                </button>
+            }
+        </div>
+    </aside>
+</header>
+
+@code {
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter, EditorRequired]
+    public SidecarReadinessViewModel ViewModel { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel);
+    }
+}

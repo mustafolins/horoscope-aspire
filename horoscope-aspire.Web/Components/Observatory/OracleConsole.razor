@@ -1,0 +1,107 @@
+@inherits ViewModelComponentBase
+
+<div class="oracle-console">
+    <div class="console-block">
+        <div class="console-heading-row">
+            <p class="section-eyebrow">Astrological Focus</p>
+            <span class="console-tag">@ViewModel.Tuning.SelectedCategory.Glyph @ViewModel.Tuning.SelectedCategory.Label</span>
+        </div>
+
+        <div class="category-pills" role="group" aria-label="Horoscope category">
+            @foreach (var category in HoroscopeCatalog.Categories)
+            {
+                var isSelected = category.Id == ViewModel.Tuning.SelectedCategory.Id;
+                <button type="button"
+                        class="category-pill @(isSelected ? "is-active" : null)"
+                        aria-pressed="@isSelected"
+                        @onclick="() => ViewModel.Tuning.SelectCategory(category)">
+                    <span class="category-pill__glyph" aria-hidden="true">@category.Glyph</span>
+                    <span>@category.Label</span>
+                </button>
+            }
+        </div>
+
+        <p class="category-description">@ViewModel.Tuning.SelectedCategory.Description</p>
+    </div>
+
+    <div class="console-block">
+        <p class="section-eyebrow">Reading Mode</p>
+        <div class="mode-toggle" role="group" aria-label="Reading mode">
+            <button type="button"
+                    class="mode-option @(ViewModel.Tuning.IsDailyMode ? "is-active" : null)"
+                    aria-pressed="@ViewModel.Tuning.IsDailyMode"
+                    @onclick="() => ViewModel.Tuning.SetReadingMode(true)">
+                <span class="mode-option__title">Daily Reading</span>
+                <span class="mode-option__detail">Deterministic seed #@ViewModel.PreviewDailySeed</span>
+            </button>
+
+            <button type="button"
+                    class="mode-option @(!ViewModel.Tuning.IsDailyMode ? "is-active" : null)"
+                    aria-pressed="@(!ViewModel.Tuning.IsDailyMode)"
+                    @onclick="() => ViewModel.Tuning.SetReadingMode(false)">
+                <span class="mode-option__title">Fresh Summoning</span>
+                <span class="mode-option__detail">New random omen each draw</span>
+            </button>
+        </div>
+    </div>
+
+    <OracleTuningPanel ViewModel="ViewModel.Tuning" />
+
+    <div class="console-cta">
+        <button type="button"
+                class="generate-button"
+                disabled="@ViewModel.IsGenerating"
+                @onclick="ViewModel.GeneratePrimaryAsync">
+            @if (ViewModel.IsGenerating)
+            {
+                <span class="astral-spinner" aria-hidden="true"></span>
+                <span>@(ViewModel.Readiness.IsReady ? "Consulting the Stars…" : "Warming Model & Generating…")</span>
+            }
+            else
+            {
+                <span aria-hidden="true">✦</span>
+                <span>Generate Horoscope</span>
+            }
+        </button>
+
+        @if (ViewModel.IsGenerating)
+        {
+            <p class="generation-hint" role="status" aria-live="polite">
+                @if (!ViewModel.Readiness.IsReady)
+                {
+                    <span>First-run warmup is loading <code>shahp7575/gpt2-horoscopes</code> into memory — this initial reading can take up to a minute before subsequent readings accelerate.</span>
+                }
+                else
+                {
+                    <span>Generating @ViewModel.Zodiac.SelectedSign.Name · @ViewModel.Tuning.SelectedCategory.Label reading…</span>
+                }
+            </p>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
+    {
+        <div class="error-alert" role="alert">
+            <div class="error-alert__content">
+                <strong class="error-alert__title">Oracle Interrupted</strong>
+                <p class="error-alert__message">@ViewModel.ErrorMessage</p>
+            </div>
+            <button type="button"
+                    class="error-alert__dismiss"
+                    aria-label="Dismiss error"
+                    @onclick="ViewModel.DismissError">
+                ✕
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public HoroscopeObservatoryViewModel ViewModel { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel, ViewModel.Tuning, ViewModel.Readiness, ViewModel.Zodiac);
+    }
+}

@@ -1,0 +1,43 @@
+@inherits ViewModelComponentBase
+
+<section class="zodiac-section" aria-labelledby="zodiac-heading">
+    <div class="section-header">
+        <div>
+            <p class="section-eyebrow">Ecliptic Wheel</p>
+            <h2 id="zodiac-heading">Choose Your Zodiac Sign</h2>
+        </div>
+
+        <BirthdayFinder ViewModel="ViewModel" />
+    </div>
+
+    <div class="zodiac-grid" role="group" aria-label="Twelve zodiac signs">
+        @foreach (var sign in ZodiacCatalog.All)
+        {
+            var isSelected = sign.Id == ViewModel.SelectedSign.Id;
+            <button type="button"
+                    class="zodiac-card @sign.ElementClass @(isSelected ? "is-selected" : null)"
+                    aria-pressed="@isSelected"
+                    @onclick="() => ViewModel.SelectSign(sign)">
+                <span class="zodiac-card__element">
+                    <span class="element-dot" aria-hidden="true"></span>
+                    @sign.Element
+                </span>
+                <span class="zodiac-card__symbol" aria-hidden="true">@sign.Symbol</span>
+                <span class="zodiac-card__name">@sign.Name</span>
+                <span class="zodiac-card__dates">@sign.DateRange</span>
+            </button>
+        }
+    </div>
+
+    <SignDossier Sign="ViewModel.SelectedSign" />
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public ZodiacSelectionViewModel ViewModel { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel);
+    }
+}

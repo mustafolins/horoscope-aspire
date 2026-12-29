@@ -1,0 +1,63 @@
+@inherits ViewModelComponentBase
+@using System.Globalization
+
+<div class="birthday-finder" role="group" aria-label="Birthday quick-finder">
+    <span class="finder-label">Birthday Quick-Finder</span>
+    <div class="finder-controls">
+        <label class="sr-only" for="birth-month">Birth month</label>
+        <select id="birth-month"
+                class="finder-select"
+                value="@ViewModel.BirthMonth"
+                @onchange="OnBirthMonthChanged">
+            @foreach (var month in ZodiacSelectionViewModel.Months)
+            {
+                <option value="@month.Number">@month.Name</option>
+            }
+        </select>
+
+        <label class="sr-only" for="birth-day">Birth day</label>
+        <select id="birth-day"
+                class="finder-select finder-select--day"
+                value="@ViewModel.BirthDay"
+                @onchange="OnBirthDayChanged">
+            @for (var day = 1; day <= ViewModel.MaxDaysInBirthMonth; day++)
+            {
+                <option value="@day">@day</option>
+            }
+        </select>
+
+        <button type="button" class="finder-button" @onclick="ViewModel.ApplyBirthdayLookup">
+            Find Sign
+        </button>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(ViewModel.BirthdayMatchMessage))
+    {
+        <p class="finder-feedback" aria-live="polite">@ViewModel.BirthdayMatchMessage</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ZodiacSelectionViewModel ViewModel { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel);
+    }
+
+    private void OnBirthMonthChanged(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var month))
+        {
+            ViewModel.SetBirthMonth(month);
+        }
+    }
+
+    private void OnBirthDayChanged(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var day))
+        {
+            ViewModel.SetBirthDay(day);
+        }
+    }
+}

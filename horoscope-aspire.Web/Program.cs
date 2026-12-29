@@ -1,6 +1,7 @@
 using horoscope_aspire.Web.Components;
 using horoscope_aspire.Web.Models;
 using horoscope_aspire.Web.Services;
+using horoscope_aspire.Web.ViewModels;
 using Microsoft.Extensions.Http.Resilience;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +26,13 @@ builder.Services.AddHttpClient<IHoroscopeClient, HoroscopeClient>(httpClient =>
     httpClient.BaseAddress = new Uri("https+http://horoscopeservice");
     httpClient.Timeout = TimeSpan.FromSeconds(180);
 });
+
+builder.Services.AddScoped<IObservatoryInterop, ObservatoryInterop>();
+builder.Services.AddScoped<HoroscopeObservatoryViewModel>();
+builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().Readiness);
+builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().Zodiac);
+builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().Tuning);
+builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().Journal);
 
 var app = builder.Build();
 

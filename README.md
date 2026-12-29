@@ -28,10 +28,25 @@ flowchart LR
 | Resource | Technology | Responsibility |
 | --- | --- | --- |
 | `horoscope-aspire.AppHost` | .NET Aspire | Resource graph and local orchestration (`AddUvicornApp` + `WithUv`) |
-| `horoscope-aspire.Web` | Blazor Interactive Server | Zodiac UI, daily seed calculation, and same-origin `/api/horoscope/*` proxies |
+| `horoscope-aspire.Web` | Blazor Interactive Server (MVVM) | Modular Celestial Observatory UI, `INotifyPropertyChanged` ViewModels, daily seed calculation, and same-origin `/api/horoscope/*` proxies |
 | `horoscope-aspire.HoroscopeService` | Python + FastAPI + Transformers | Local `shahp7575/gpt2-horoscopes` text generation sidecar |
 | `horoscope-aspire.ServiceDefaults` | .NET | Health checks, service discovery, HTTP resilience, and OpenTelemetry |
-| `horoscope-aspire.Tests` | NUnit + Aspire testing | Unit tests (catalog, seeds, client) and distributed integration tests |
+| `horoscope-aspire.Tests` | NUnit + bUnit + Aspire testing | Unit tests (catalog, seeds, client, ViewModels) and distributed integration tests |
+
+### Frontend MVVM Architecture
+
+`horoscope-aspire.Web` follows a modular MVVM structure separating presentation, state, and browser interop:
+
+- **ViewModels (`ViewModels/`)**: Built on `ViewModelBase` (`INotifyPropertyChanged`). `HoroscopeObservatoryViewModel` orchestrates generation, clipboard copy, and error state by composing four focused sub-ViewModels:
+  - `SidecarReadinessViewModel` — background `/warmup` trigger and `PeriodicTimer` polling of `/ready`
+  - `ZodiacSelectionViewModel` — selected zodiac sign and birth-date quick-finder state with day clamping
+  - `OracleTuningViewModel` — category selection, Daily vs. Fresh mode, and clamped temperature/token controls
+  - `ReadingJournalViewModel` — capped session reading history (up to 25 entries) and active selection
+- **Browser Interop (`Services/IObservatoryInterop.cs`, `ObservatoryInterop.cs`, `wwwroot/js/observatoryInterop.js`)**: Scoped JS module wrapper for clipboard copying and smooth scrolling, mockable in unit tests.
+- **Modular Components (`Components/Observatory/`)**: Thin Razor components inheriting from `ViewModelComponentBase` (which subscribes to observed ViewModels and calls `StateHasChanged` safely):
+  - `ObservatoryHero`, `ZodiacWheel`, `BirthdayFinder`, `SignDossier`
+  - `OracleConsole`, `OracleTuningPanel`, `ReadingCard`, `ReadingJournal`
+  - Composed together inside the slim `Components/Pages/Home.razor` shell.
 
 ## Prerequisites
 

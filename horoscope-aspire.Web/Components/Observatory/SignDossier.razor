@@ -1,0 +1,35 @@
+<article class="sign-dossier @Sign.ElementClass" aria-label="Selected zodiac sign dossier">
+    <div class="dossier-identity">
+        <span class="dossier-emblem" aria-hidden="true">@Sign.Symbol</span>
+        <div>
+            <div class="dossier-title-row">
+                <h3 class="dossier-name">@Sign.Name</h3>
+                <span class="dossier-dates">@Sign.DateRange</span>
+            </div>
+            <p class="dossier-motto">“@Sign.Motto”</p>
+        </div>
+    </div>
+
+    <dl class="dossier-meta">
+        <div class="dossier-stat">
+            <dt>Element</dt>
+            <dd class="dossier-element-value">
+                <span class="element-dot" aria-hidden="true"></span>
+                @Sign.Element
+            </dd>
+        </div>
+        <div class="dossier-stat">
+            <dt>Modality</dt>
+            <dd>@Sign.Modality</dd>
+        </div>
+        <div class="dossier-stat">
+            <dt>Ruling Planet</dt>
+            <dd>@Sign.RulingPlanet</dd>
+        </div>
+    </dl>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public ZodiacSign Sign { get; set; } = default!;
+}

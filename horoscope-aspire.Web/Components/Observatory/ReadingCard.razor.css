@@ -1,0 +1,236 @@
+/* Horoscope Reading Card */
+.reading-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.5rem;
+    min-height: 410px;
+    padding: 1.85rem 2rem;
+    border-radius: 22px;
+    border: 1px solid var(--border-strong);
+    background:
+        radial-gradient(ellipse 75% 45% at 50% 0%, var(--element-glow, rgba(229, 193, 123, 0.14)), transparent 70%),
+        var(--night-card);
+    box-shadow: 0 22px 54px rgba(3, 5, 14, 0.5);
+}
+
+.reading-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(229, 193, 123, 0.16);
+}
+
+.reading-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.reading-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.34rem 0.72rem;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+    border: 1px solid var(--border-subtle);
+    background: rgba(10, 14, 29, 0.72);
+    color: var(--ink-primary);
+}
+
+.reading-badge--sign {
+    border-color: var(--element-accent, var(--gold));
+    color: var(--gold-bright);
+}
+
+.reading-badge--category {
+    color: var(--gold-soft);
+}
+
+.reading-badge--mode {
+    color: var(--ink-muted);
+}
+
+.reading-date {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--ink-muted);
+}
+
+.reading-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    transition: opacity 180ms ease;
+}
+
+.reading-body.is-refreshing {
+    opacity: 0.5;
+}
+
+.reading-paragraph {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.26rem, 1.8vw, 1.48rem);
+    line-height: 1.72;
+    color: var(--ink-primary);
+    letter-spacing: 0.01em;
+}
+
+.reading-paragraph:first-child::first-letter {
+    font-family: var(--font-display);
+    font-size: 1.55em;
+    color: var(--gold-bright);
+    padding-right: 0.06em;
+}
+
+.reading-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+}
+
+.secondary-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.58rem 1rem;
+    border-radius: 11px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(13, 18, 37, 0.85);
+    color: var(--ink-primary);
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.secondary-button:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background: var(--night-elevated);
+}
+
+.secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.secondary-button--gold {
+    border-color: rgba(229, 193, 123, 0.42);
+    color: var(--gold-bright);
+}
+
+.secondary-button--gold:hover:not(:disabled) {
+    border-color: var(--gold);
+    background: rgba(229, 193, 123, 0.14);
+}
+
+.secondary-button.is-success {
+    border-color: rgba(110, 212, 156, 0.55);
+    color: var(--status-ready);
+}
+
+.copy-feedback {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--status-ready);
+}
+
+.reading-telemetry {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1.25rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid rgba(229, 193, 123, 0.14);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+}
+
+.telemetry-key {
+    color: var(--gold-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-right: 0.25rem;
+}
+
+/* Empty & Loading States */
+.reading-empty,
+.reading-loading {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem 1rem;
+    gap: 0.65rem;
+}
+
+.reading-empty__glyph {
+    width: 4.25rem;
+    height: 4.25rem;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    font-size: 2.2rem;
+    color: var(--gold-bright);
+    background: radial-gradient(circle at 30% 30%, var(--element-glow, rgba(229, 193, 123, 0.2)), rgba(10, 14, 28, 0.9));
+    border: 1px solid var(--element-accent, var(--gold));
+    margin-bottom: 0.35rem;
+}
+
+.reading-empty__title,
+.reading-loading__title {
+    margin: 0;
+    font-size: 1.45rem;
+    color: var(--gold-bright);
+    letter-spacing: 0.04em;
+}
+
+.reading-empty__copy,
+.reading-loading__copy {
+    margin: 0;
+    max-width: 46ch;
+    color: var(--ink-secondary);
+    line-height: 1.6;
+    font-size: 0.95rem;
+}
+
+.reading-loading__copy code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    color: var(--gold-soft);
+}
+
+.celestial-orbit {
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    border: 2px solid rgba(229, 193, 123, 0.22);
+    border-top-color: var(--gold-bright);
+    animation: spin-orbit 1.4s linear infinite;
+    margin-bottom: 0.5rem;
+}
+
+.orbit-core {
+    font-size: 1.75rem;
+    color: var(--gold-bright);
+    animation: counter-spin 1.4s linear infinite;
+}
+
+@media (max-width: 720px) {
+    .reading-card {
+        padding: 1.35rem;
+        min-height: 320px;
+    }
+}

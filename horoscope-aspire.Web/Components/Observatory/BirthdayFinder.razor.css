@@ -1,0 +1,74 @@
+.birthday-finder {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4rem;
+}
+
+.finder-label {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+}
+
+.finder-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.finder-select {
+    appearance: none;
+    padding: 0.48rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: var(--night-surface);
+    color: var(--ink-primary);
+    font-size: 0.86rem;
+    min-width: 126px;
+    transition: border-color 150ms ease;
+}
+
+.finder-select--day {
+    min-width: 70px;
+    text-align: center;
+}
+
+.finder-select:hover,
+.finder-select:focus {
+    border-color: var(--border-strong);
+}
+
+.finder-button {
+    padding: 0.48rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid rgba(229, 193, 123, 0.42);
+    background: rgba(229, 193, 123, 0.12);
+    color: var(--gold-bright);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.finder-button:hover {
+    background: rgba(229, 193, 123, 0.22);
+    border-color: var(--gold);
+}
+
+.finder-feedback {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--gold-soft);
+}
+
+@media (max-width: 720px) {
+    .birthday-finder {
+        align-items: flex-start;
+        width: 100%;
+    }
+}

@@ -1,0 +1,98 @@
+@using System.Globalization
+@inherits ViewModelComponentBase
+
+<div class="console-block tuning-block">
+    <button type="button"
+            class="tuning-toggle"
+            aria-expanded="@ViewModel.IsTuningExpanded"
+            aria-controls="oracle-tuning-panel"
+            @onclick="ViewModel.ToggleTuningPanel">
+        <span class="tuning-toggle__title">
+            <span aria-hidden="true">⚙</span>
+            Oracle Tuning
+        </span>
+        <span class="tuning-toggle__summary">
+            Temp @ViewModel.Temperature.ToString("F2", CultureInfo.InvariantCulture) · @ViewModel.MaxNewTokens tok
+            <span class="tuning-chevron @(ViewModel.IsTuningExpanded ? "is-open" : null)" aria-hidden="true">▾</span>
+        </span>
+    </button>
+
+    @if (ViewModel.IsTuningExpanded)
+    {
+        <div id="oracle-tuning-panel" class="tuning-panel">
+            <div class="slider-field">
+                <div class="slider-label-row">
+                    <label for="tuning-temperature">Temperature</label>
+                    <output for="tuning-temperature" class="slider-value">
+                        @ViewModel.Temperature.ToString("F2", CultureInfo.InvariantCulture)
+                    </output>
+                </div>
+                <input id="tuning-temperature"
+                       class="astral-range"
+                       type="range"
+                       min="@OracleTuningViewModel.MinTemperature.ToString("0.0", CultureInfo.InvariantCulture)"
+                       max="@OracleTuningViewModel.MaxTemperature.ToString("0.0", CultureInfo.InvariantCulture)"
+                       step="0.05"
+                       value="@ViewModel.Temperature.ToString("0.00", CultureInfo.InvariantCulture)"
+                       @oninput="OnTemperatureInput" />
+                <div class="slider-scale">
+                    <span>@OracleTuningViewModel.MinTemperature.ToString("F2", CultureInfo.InvariantCulture) Focused</span>
+                    <span>@OracleTuningViewModel.DefaultTemperature.ToString("F2", CultureInfo.InvariantCulture) Balanced</span>
+                    <span>@OracleTuningViewModel.MaxTemperature.ToString("F2", CultureInfo.InvariantCulture) Mystical</span>
+                </div>
+            </div>
+
+            <div class="slider-field">
+                <div class="slider-label-row">
+                    <label for="tuning-max-tokens">Max Tokens</label>
+                    <output for="tuning-max-tokens" class="slider-value">@ViewModel.MaxNewTokens tokens</output>
+                </div>
+                <input id="tuning-max-tokens"
+                       class="astral-range"
+                       type="range"
+                       min="@OracleTuningViewModel.MinMaxTokens"
+                       max="@OracleTuningViewModel.MaxMaxTokens"
+                       step="10"
+                       value="@ViewModel.MaxNewTokens"
+                       @oninput="OnMaxTokensInput" />
+                <div class="slider-scale">
+                    <span>@OracleTuningViewModel.MinMaxTokens Concise</span>
+                    <span>@OracleTuningViewModel.DefaultMaxTokens Standard</span>
+                    <span>@OracleTuningViewModel.MaxMaxTokens Expansive</span>
+                </div>
+            </div>
+
+            <div class="tuning-actions">
+                <button type="button" class="text-action" @onclick="ViewModel.ResetDefaults">
+                    Reset defaults
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public OracleTuningViewModel ViewModel { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel);
+    }
+
+    private void OnTemperatureInput(ChangeEventArgs args)
+    {
+        if (double.TryParse(args.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+        {
+            ViewModel.SetTemperature(value);
+        }
+    }
+
+    private void OnMaxTokensInput(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+        {
+            ViewModel.SetMaxNewTokens(value);
+        }
+    }
+}

@@ -1,0 +1,118 @@
+@inherits ViewModelComponentBase
+
+@{
+    var currentReading = ViewModel.Journal.CurrentReading;
+    var selectedSign = ViewModel.Zodiac.SelectedSign;
+    var selectedCategory = ViewModel.Tuning.SelectedCategory;
+}
+
+<article id="reading-card"
+         class="reading-card @(currentReading?.Sign.ElementClass ?? selectedSign.ElementClass)"
+         aria-live="polite">
+    @if (ViewModel.IsGenerating && currentReading is null)
+    {
+        <div class="reading-loading" role="status">
+            <div class="celestial-orbit" aria-hidden="true">
+                <span class="orbit-core">@selectedSign.Symbol</span>
+            </div>
+            <h2 class="reading-loading__title">Aligning the Ephemeris…</h2>
+            <p class="reading-loading__copy">
+                @if (!ViewModel.Readiness.IsReady)
+                {
+                    <span>The Python inference sidecar is downloading or warming up <code>shahp7575/gpt2-horoscopes</code>. Thank you for your patience on the first invocation.</span>
+                }
+                else
+                {
+                    <span>Composing a @selectedCategory.Label.ToLowerInvariant() transmission for @selectedSign.Name.</span>
+                }
+            </p>
+        </div>
+    }
+    else if (currentReading is not null)
+    {
+        <header class="reading-card__header">
+            <div class="reading-badges">
+                <span class="reading-badge reading-badge--sign">
+                    <span aria-hidden="true">@currentReading.Sign.Symbol</span>
+                    @currentReading.Sign.Name
+                </span>
+                <span class="reading-badge reading-badge--category">
+                    <span aria-hidden="true">@currentReading.Category.Glyph</span>
+                    @currentReading.Category.Label
+                </span>
+                <span class="reading-badge reading-badge--mode">
+                    @(currentReading.IsDailySeeded ? "Daily Reading" : "Fresh Summoning")
+                </span>
+            </div>
+            <time class="reading-date" datetime="@currentReading.ReadingDate.ToString("yyyy-MM-dd")">
+                @currentReading.ReadingDate.ToString("MMMM d, yyyy")
+            </time>
+        </header>
+
+        <div class="reading-body @(ViewModel.IsGenerating ? "is-refreshing" : null)">
+            @foreach (var paragraph in HoroscopeObservatoryViewModel.SplitParagraphs(currentReading.Response.Horoscope))
+            {
+                <p class="reading-paragraph">@paragraph</p>
+            }
+        </div>
+
+        <div class="reading-actions">
+            <button type="button"
+                    class="secondary-button @(ViewModel.CopiedRecently ? "is-success" : null)"
+                    @onclick="ViewModel.CopyCurrentReadingAsync">
+                @(ViewModel.CopiedRecently ? "✓ Copied" : "Copy to Clipboard")
+            </button>
+
+            <button type="button"
+                    class="secondary-button secondary-button--gold"
+                    disabled="@ViewModel.IsGenerating"
+                    @onclick="ViewModel.GenerateFreshAsync">
+                @if (ViewModel.IsGenerating)
+                {
+                    <span class="astral-spinner astral-spinner--sm" aria-hidden="true"></span>
+                    <span>Summoning…</span>
+                }
+                else
+                {
+                    <span aria-hidden="true">↻</span>
+                    <span>Generate Fresh</span>
+                }
+            </button>
+
+            @if (!string.IsNullOrWhiteSpace(ViewModel.CopyFeedbackMessage))
+            {
+                <span class="copy-feedback" role="status">@ViewModel.CopyFeedbackMessage</span>
+            }
+        </div>
+
+        <footer class="reading-telemetry" aria-label="Model inference telemetry">
+            <span><span class="telemetry-key">Model</span> @currentReading.Response.Model</span>
+            <span><span class="telemetry-key">Device</span> @currentReading.Response.Device</span>
+            <span><span class="telemetry-key">Latency</span> @HoroscopeObservatoryViewModel.FormatLatency(currentReading.Response.LatencyMs)</span>
+            <span><span class="telemetry-key">Seed</span> @currentReading.Response.Seed</span>
+        </footer>
+    }
+    else
+    {
+        <div class="reading-empty">
+            <span class="reading-empty__glyph" aria-hidden="true">@selectedSign.Symbol</span>
+            <p class="section-eyebrow">Ready to Consult</p>
+            <h2 class="reading-empty__title">@selectedSign.Name · @selectedCategory.Label</h2>
+            <p class="reading-empty__copy">
+                Your instrument is tuned for <strong>@selectedSign.Name</strong> (@selectedSign.DateRange)
+                under <strong>@selectedCategory.Label</strong>. Press <em>Generate Horoscope</em> to summon
+                @(ViewModel.Tuning.IsDailyMode ? "today's deterministic reading." : "a brand-new unseeded summoning.")
+            </p>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public HoroscopeObservatoryViewModel ViewModel { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel, ViewModel.Journal, ViewModel.Readiness, ViewModel.Zodiac, ViewModel.Tuning);
+    }
+}

@@ -1,0 +1,71 @@
+@inherits ViewModelComponentBase
+
+<section class="journal-section" aria-labelledby="journal-heading">
+    <div class="journal-header">
+        <div class="journal-title-group">
+            <p class="section-eyebrow">Observatory Archive</p>
+            <div class="journal-heading-row">
+                <h2 id="journal-heading">Session Reading Journal</h2>
+                <span class="journal-count" aria-label="@ViewModel.Journal.Count readings recorded">
+                    @ViewModel.Journal.Count
+                </span>
+            </div>
+        </div>
+
+        @if (ViewModel.Journal.Count > 0)
+        {
+            <button type="button" class="text-action" @onclick="ViewModel.ClearJournal">
+                Clear journal
+            </button>
+        }
+    </div>
+
+    @if (ViewModel.Journal.Count == 0)
+    {
+        <p class="journal-empty">
+            Readings summoned during this session will appear here so you can compare and revisit them.
+        </p>
+    }
+    else
+    {
+        <ol class="journal-list">
+            @foreach (var entry in ViewModel.Journal.Entries)
+            {
+                var isActive = ViewModel.Journal.IsActive(entry);
+                <li>
+                    <button type="button"
+                            class="journal-card @entry.Sign.ElementClass @(isActive ? "is-active" : null)"
+                            aria-current="@(isActive ? "true" : null)"
+                            @onclick="() => ViewModel.SelectJournalEntryAsync(entry)">
+                        <div class="journal-card__top">
+                            <span class="journal-card__sign">
+                                <span class="journal-card__symbol" aria-hidden="true">@entry.Sign.Symbol</span>
+                                <strong>@entry.Sign.Name</strong>
+                                <span class="journal-card__category">@entry.Category.Glyph @entry.Category.Label</span>
+                            </span>
+                            <span class="journal-card__time">@entry.GeneratedAt.LocalDateTime.ToString("h:mm tt")</span>
+                        </div>
+
+                        <p class="journal-card__snippet">@ReadingJournalViewModel.BuildSnippet(entry.Response.Horoscope)</p>
+
+                        <div class="journal-card__meta">
+                            <span>@(entry.IsDailySeeded ? "Daily" : "Fresh")</span>
+                            <span>Seed @entry.Response.Seed</span>
+                            <span>@($"{entry.Response.LatencyMs:F0} ms")</span>
+                        </div>
+                    </button>
+                </li>
+            }
+        </ol>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public HoroscopeObservatoryViewModel ViewModel { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel, ViewModel.Journal);
+    }
+}
