@@ -64,7 +64,7 @@
     color: var(--ink-muted);
 }
 
-.nav-link {
+.nav-meta ::deep .nav-link {
     font-family: var(--font-mono);
     font-size: 0.78rem;
     text-transform: uppercase;
@@ -78,8 +78,8 @@
     transition: border-color 160ms ease, background-color 160ms ease;
 }
 
-.nav-link:hover,
-.nav-link.active {
+.nav-meta ::deep .nav-link:hover,
+.nav-meta ::deep .nav-link.active {
     border-color: rgba(229, 193, 123, 0.65);
     background: rgba(229, 193, 123, 0.15);
     color: var(--gold-bright);
