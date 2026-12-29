@@ -9,6 +9,7 @@ Select any of the 12 zodiac signs (or look up your sign by birth date), choose a
 - Responsive Celestial Observatory Blazor Interactive Server UI for all 12 zodiac signs
 - Birth-date quick-finder with accurate zodiac boundary handling (including Capricorn year-wrap and Feb 29 leap day)
 - Five horoscope categories supported by `shahp7575/gpt2-horoscopes`: `general`, `career`, `love`, `wellness`, and `birthday`
+- **Ask the Horoscope Oracle**: ask free-form questions (3–280 characters) with suggested starter prompts, automatic keyword-based category routing (`auto`) or manual focus override, and recent Q&A consultation history
 - Deterministic daily readings via SHA-256 seeded generation (`DailySeedCalculator`) alongside fresh unseeded summonings
 - Collapsible Oracle Tuning controls (temperature and max token length) plus a Session Reading Journal with copy-to-clipboard support
 - Background model warm-up and readiness status reporting without blocking initial app startup
@@ -37,15 +38,16 @@ flowchart LR
 
 `horoscope-aspire.Web` follows a modular MVVM structure separating presentation, state, and browser interop:
 
-- **ViewModels (`ViewModels/`)**: Built on `ViewModelBase` (`INotifyPropertyChanged`). `HoroscopeObservatoryViewModel` orchestrates generation, clipboard copy, and error state by composing four focused sub-ViewModels:
+- **ViewModels (`ViewModels/`)**: Built on `ViewModelBase` (`INotifyPropertyChanged`). `HoroscopeObservatoryViewModel` orchestrates generation, clipboard copy, and error state by composing five focused sub-ViewModels:
   - `SidecarReadinessViewModel` — background `/warmup` trigger and `PeriodicTimer` polling of `/ready`
   - `ZodiacSelectionViewModel` — selected zodiac sign and birth-date quick-finder state with day clamping
   - `OracleTuningViewModel` — category selection, Daily vs. Fresh mode, and clamped temperature/token controls
+  - `OracleQuestionViewModel` — Ask the Horoscope Oracle question validation (`3..280` chars), starter prompts, auto/manual focus routing, consultation history (up to 15 entries), and answer copy state
   - `ReadingJournalViewModel` — capped session reading history (up to 25 entries) and active selection
 - **Browser Interop (`Services/IObservatoryInterop.cs`, `ObservatoryInterop.cs`, `wwwroot/js/observatoryInterop.js`)**: Scoped JS module wrapper for clipboard copying and smooth scrolling, mockable in unit tests.
 - **Modular Components (`Components/Observatory/`)**: Thin Razor components inheriting from `ViewModelComponentBase` (which subscribes to observed ViewModels and calls `StateHasChanged` safely):
   - `ObservatoryHero`, `ZodiacWheel`, `BirthdayFinder`, `SignDossier`
-  - `OracleConsole`, `OracleTuningPanel`, `ReadingCard`, `ReadingJournal`
+  - `OracleConsole`, `OracleTuningPanel`, `ReadingCard`, `OracleQuestionBox`, `ReadingJournal`
   - Composed together inside the slim `Components/Pages/Home.razor` shell.
 
 ## Prerequisites
@@ -110,11 +112,13 @@ The Blazor frontend exposes same-origin endpoints backed by `HoroscopeClient` an
 GET  /api/horoscope/ready
 POST /api/horoscope/warmup
 POST /api/horoscope/generate
+POST /api/horoscope/ask
 ```
 
 - `GET /api/horoscope/ready` — Returns `200 OK` when the model is loaded or `503 Service Unavailable` while unloaded/warming, with JSON fields `ready`, `loading`, `model`, `device`, `categories`, and `error`.
 - `POST /api/horoscope/warmup` — Triggers background model loading and returns `202 Accepted` with `{"status":"loading"}` or `{"status":"ready"}`.
 - `POST /api/horoscope/generate` — Validates `category` and optional `sign`, forwards generation parameters to `horoscopeservice`, and returns `200 OK` with `horoscope`, `category`, `sign`, `model`, `device`, `seed`, and `latencyMs`. Invalid categories or signs return `400 Bad Request`.
+- `POST /api/horoscope/ask` — Validates `question` (`3..280` chars), optional `category` (`auto` or one of the 5 supported categories), and optional `sign`, routes the question to `horoscopeservice` `/ask`, and returns `200 OK` with `question`, `answer`, `resolvedCategory`, `categoryInferred`, `sign`, `model`, `device`, `seed`, and `latencyMs`. Invalid questions, categories, or signs return `400 Bad Request`.
 
 Example generation request:
 
@@ -130,6 +134,18 @@ Example generation request:
 }
 ```
 
+Example Ask the Oracle request:
+
+```json
+{
+  "question": "Should I take the leap on a new career opportunity this month?",
+  "sign": "scorpio",
+  "category": "auto",
+  "temperature": 0.9,
+  "maxNewTokens": 150
+}
+```
+
 ### Python Sidecar Endpoints (`horoscopeservice`)
 
 The FastAPI service exposes:
@@ -139,6 +155,7 @@ GET  /health
 GET  /ready
 POST /warmup
 POST /generate
+POST /ask
 ```
 
 `/health` always responds `200 OK` immediately without loading the model so Aspire orchestration does not block on first-run model downloads.

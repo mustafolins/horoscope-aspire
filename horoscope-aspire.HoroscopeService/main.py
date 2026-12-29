@@ -4,13 +4,17 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from formatting import (
     InvalidCategoryError,
+    InvalidQuestionError,
     InvalidSignError,
     normalize_category,
+    normalize_question,
     normalize_sign,
+    resolve_oracle_category,
 )
 from generator import (
     GenerationOptions,
     HoroscopeGenerator,
+    OracleAskOptions,
     get_supported_categories,
 )
 
@@ -28,6 +32,19 @@ class GenerateHoroscopeRequest(BaseModel):
     top_p: float = Field(default=0.95, alias="topP", ge=0.1, le=1.0)
     top_k: int = Field(default=40, alias="topK", ge=1, le=100)
     max_new_tokens: int = Field(default=160, alias="maxNewTokens", ge=40, le=260)
+    seed: int | None = Field(default=None, ge=0, le=2_147_483_647)
+
+
+class AskOracleRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    question: str
+    sign: str | None = Field(default=None)
+    category: str | None = Field(default="auto")
+    temperature: float = Field(default=0.9, ge=0.2, le=1.5)
+    top_p: float = Field(default=0.95, alias="topP", ge=0.1, le=1.0)
+    top_k: int = Field(default=40, alias="topK", ge=1, le=100)
+    max_new_tokens: int = Field(default=150, alias="maxNewTokens", ge=40, le=260)
     seed: int | None = Field(default=None, ge=0, le=2_147_483_647)
 
 
@@ -79,4 +96,35 @@ async def generate(request: GenerateHoroscopeRequest) -> dict[str, object]:
         raise HTTPException(
             status_code=503,
             detail=f"Horoscope generation failed: {error}",
+        ) from error
+
+
+@app.post("/ask")
+async def ask(request: AskOracleRequest) -> dict[str, object]:
+    try:
+        question = normalize_question(request.question)
+        sign = normalize_sign(request.sign)
+        resolved_category, category_inferred = resolve_oracle_category(
+            question, request.category
+        )
+    except (InvalidQuestionError, InvalidCategoryError, InvalidSignError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    options = OracleAskOptions(
+        question=question,
+        sign=sign,
+        category="auto" if category_inferred else resolved_category,
+        temperature=request.temperature,
+        top_p=request.top_p,
+        top_k=request.top_k,
+        max_new_tokens=request.max_new_tokens,
+        seed=request.seed,
+    )
+
+    try:
+        return await generator.ask_async(options)
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Horoscope oracle consultation failed: {error}",
         ) from error

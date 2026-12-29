@@ -208,6 +208,96 @@ public class ObservatoryComponentTests
         });
     }
 
+    [Test]
+    public async Task StarterPromptChipPopulatesQuestionTextareaAndEnablesAskButton()
+    {
+        await using var ctx = CreateContext(new StubHoroscopeClient(), new StubObservatoryInterop(), out var viewModel);
+        var cut = ctx.Render<Home>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("#oracle-ask-heading").TextContent, Is.EqualTo("Consult the Horoscope Oracle"));
+            Assert.That(cut.Find(".ask-button").HasAttribute("disabled"), Is.True);
+            Assert.That(cut.Find("#oracle-question-input").GetAttribute("value"), Is.EqualTo(string.Empty));
+        });
+
+        var expectedPrompt = OracleQuestionViewModel.SuggestedPrompts[0];
+        cut.FindAll(".prompt-chip")[0].Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.OracleQuestion.Question, Is.EqualTo(expectedPrompt));
+                Assert.That(cut.Find("#oracle-question-input").GetAttribute("value"), Is.EqualTo(expectedPrompt));
+                Assert.That(cut.Find(".ask-button").HasAttribute("disabled"), Is.False);
+                Assert.That(
+                    cut.Find(".oracle-char-count").TextContent,
+                    Does.Contain($"{OracleQuestionViewModel.MaxQuestionLength - expectedPrompt.Length} characters left"));
+            });
+        });
+    }
+
+    [Test]
+    public async Task AskOracleRendersQuotedQuestionAutoRoutedBadgeAnswerHistoryAndCopies()
+    {
+        const string firstParagraph = "A bold step opens a wider horizon.";
+        const string secondParagraph = "Stay steady as momentum builds.";
+
+        var client = new StubHoroscopeClient
+        {
+            AskHandler = request => Task.FromResult(new OracleAskResponse
+            {
+                Question = request.Question,
+                Answer = $"{firstParagraph}\n\n{secondParagraph}",
+                ResolvedCategory = "career",
+                CategoryInferred = true,
+                Sign = request.Sign,
+                Model = "shahp7575/gpt2-horoscopes",
+                Device = "cpu",
+                Seed = 7070,
+                LatencyMs = 345.0,
+            }),
+        };
+        var interop = new StubObservatoryInterop();
+
+        await using var ctx = CreateContext(client, interop, out _);
+        var cut = ctx.Render<Home>();
+
+        var prompt = OracleQuestionViewModel.SuggestedPrompts[0];
+        cut.FindAll(".prompt-chip")[0].Click();
+        await cut.InvokeAsync(() => cut.Find(".ask-button").Click());
+
+        cut.WaitForAssertion(() =>
+        {
+            var paragraphs = cut.FindAll(".oracle-answer__paragraph").Select(p => p.TextContent).ToList();
+            Assert.Multiple(() =>
+            {
+                Assert.That(cut.Find(".oracle-answer__question").TextContent, Does.Contain(prompt));
+                Assert.That(cut.Find(".answer-badge--category").TextContent, Does.Contain("Auto-routed → Career"));
+                Assert.That(paragraphs, Is.EqualTo(new[] { firstParagraph, secondParagraph }));
+                Assert.That(cut.Find(".oracle-history__count").TextContent.Trim(), Is.EqualTo("1"));
+                Assert.That(cut.FindAll(".oracle-history__card"), Has.Count.EqualTo(1));
+                Assert.That(cut.Find(".oracle-history__question").TextContent, Does.Contain(prompt));
+            });
+        });
+
+        var copyButton = cut.FindAll(".oracle-answer__actions button")
+            .Single(button => button.TextContent.Contains("Copy Answer", StringComparison.Ordinal));
+
+        await cut.InvokeAsync(() => copyButton.Click());
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(interop.CopiedTexts, Has.Count.EqualTo(1));
+                Assert.That(interop.CopiedTexts[0], Does.Contain(prompt).And.Contain(firstParagraph));
+                Assert.That(cut.Find(".oracle-answer__actions .copy-feedback").TextContent, Is.EqualTo("Copied to clipboard"));
+            });
+        });
+    }
+
     private static BunitContext CreateContext(
         IHoroscopeClient client,
         IObservatoryInterop interop,
@@ -246,6 +336,20 @@ public class ObservatoryComponentTests
                 LatencyMs = 240.0,
             });
 
+        public Func<OracleAskRequest, Task<OracleAskResponse>> AskHandler { get; set; } =
+            request => Task.FromResult(new OracleAskResponse
+            {
+                Question = request.Question,
+                Answer = "Patience and clarity reveal the next step.",
+                ResolvedCategory = request.Category is null or "auto" ? "career" : request.Category,
+                CategoryInferred = request.Category is null or "auto",
+                Sign = request.Sign,
+                Model = "shahp7575/gpt2-horoscopes",
+                Device = "cpu",
+                Seed = request.Seed ?? 2002,
+                LatencyMs = 280.0,
+            });
+
         public Task<HoroscopeReadinessResponse> GetReadinessAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new HoroscopeReadinessResponse
             {
@@ -263,6 +367,11 @@ public class ObservatoryComponentTests
             HoroscopeGenerateRequest request,
             CancellationToken cancellationToken = default) =>
             GenerateHandler(request);
+
+        public Task<OracleAskResponse> AskOracleAsync(
+            OracleAskRequest request,
+            CancellationToken cancellationToken = default) =>
+            AskHandler(request);
     }
 
     private sealed class StubObservatoryInterop : IObservatoryInterop

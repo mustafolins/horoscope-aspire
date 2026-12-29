@@ -1,0 +1,271 @@
+@inherits ViewModelComponentBase
+
+@{
+    var selectedSign = Zodiac.SelectedSign;
+    var consultation = ViewModel.LatestConsultation;
+}
+
+<section class="oracle-ask-section @selectedSign.ElementClass" aria-labelledby="oracle-ask-heading">
+    <header class="oracle-ask-header">
+        <div class="oracle-ask-heading-group">
+            <p class="section-eyebrow">Ask the Oracle</p>
+            <h2 id="oracle-ask-heading">Consult the Horoscope Oracle</h2>
+            <p class="oracle-ask-lead">
+                Pose a question about career, love, wellness, or the road ahead — tuned to your active sign and oracle settings.
+            </p>
+        </div>
+
+        <span class="oracle-sign-pill @selectedSign.ElementClass" aria-label="Consulting as @selectedSign.Name">
+            <span class="element-dot" aria-hidden="true"></span>
+            <span class="oracle-sign-pill__symbol" aria-hidden="true">@selectedSign.Symbol</span>
+            <span class="oracle-sign-pill__name">@selectedSign.Name</span>
+        </span>
+    </header>
+
+    <div class="oracle-composer">
+        <div class="oracle-prompts">
+            <span class="oracle-sublabel">Suggested Prompts</span>
+            <div class="prompt-chips" role="group" aria-label="Suggested oracle questions">
+                @foreach (var prompt in OracleQuestionViewModel.SuggestedPrompts)
+                {
+                    <button type="button"
+                            class="prompt-chip"
+                            @onclick="() => ViewModel.UseSuggestedPrompt(prompt)">
+                        <span class="prompt-chip__star" aria-hidden="true">✦</span>
+                        <span>@prompt</span>
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="oracle-input-group">
+            <div class="oracle-input-label-row">
+                <label class="oracle-sublabel" for="oracle-question-input">Your Question</label>
+                <span class="oracle-char-count" aria-live="polite">@ViewModel.RemainingCharacters characters left</span>
+            </div>
+
+            <textarea id="oracle-question-input"
+                      class="oracle-textarea"
+                      rows="3"
+                      maxlength="@OracleQuestionViewModel.MaxQuestionLength"
+                      placeholder="Ask about your career, love life, energy, or the road ahead…"
+                      value="@ViewModel.Question"
+                      @oninput="OnQuestionInput"></textarea>
+        </div>
+
+        <div class="oracle-controls-row">
+            <div class="oracle-focus-group">
+                <span class="oracle-sublabel">Oracle Focus</span>
+                <div class="focus-pills" role="group" aria-label="Oracle question focus">
+                    @{
+                        var isAuto = string.Equals(ViewModel.FocusMode, OracleQuestionViewModel.AutoFocusMode, StringComparison.OrdinalIgnoreCase);
+                    }
+                    <button type="button"
+                            class="focus-pill @(isAuto ? "is-active" : null)"
+                            aria-pressed="@(isAuto ? "true" : "false")"
+                            @onclick="() => ViewModel.SetFocusMode(OracleQuestionViewModel.AutoFocusMode)">
+                        <span class="focus-pill__glyph" aria-hidden="true">✧</span>
+                        <span>Auto-detect</span>
+                    </button>
+
+                    @foreach (var category in HoroscopeCatalog.Categories)
+                    {
+                        var isSelected = string.Equals(ViewModel.FocusMode, category.Id, StringComparison.OrdinalIgnoreCase);
+                        <button type="button"
+                                class="focus-pill @(isSelected ? "is-active" : null)"
+                                aria-pressed="@(isSelected ? "true" : "false")"
+                                @onclick="() => ViewModel.SetFocusMode(category.Id)">
+                            <span class="focus-pill__glyph" aria-hidden="true">@category.Glyph</span>
+                            <span>@category.Label</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="oracle-cta">
+                <button type="button"
+                        class="ask-button"
+                        disabled="@(!ViewModel.CanAsk)"
+                        @onclick="ViewModel.AskAsync">
+                    @if (ViewModel.IsAsking)
+                    {
+                        <span class="astral-spinner" aria-hidden="true"></span>
+                        <span>@(Readiness.IsReady ? "Consulting the Oracle…" : "Warming Model & Consulting…")</span>
+                    }
+                    else
+                    {
+                        <span aria-hidden="true">✦</span>
+                        <span>Ask the Oracle</span>
+                    }
+                </button>
+            </div>
+        </div>
+
+        @if (ViewModel.IsAsking)
+        {
+            <p class="oracle-ask-hint" role="status" aria-live="polite">
+                @if (!Readiness.IsReady)
+                {
+                    <span>First-run warmup is loading <code>shahp7575/gpt2-horoscopes</code> into memory — this initial consultation can take up to a minute before subsequent answers accelerate.</span>
+                }
+                else
+                {
+                    <span>Consulting the oracle for @selectedSign.Name…</span>
+                }
+            </p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
+        {
+            <div class="error-alert" role="alert">
+                <div class="error-alert__content">
+                    <strong class="error-alert__title">Oracle Interrupted</strong>
+                    <p class="error-alert__message">@ViewModel.ErrorMessage</p>
+                </div>
+                <button type="button"
+                        class="error-alert__dismiss"
+                        aria-label="Dismiss error"
+                        @onclick="ViewModel.DismissError">
+                    ✕
+                </button>
+            </div>
+        }
+    </div>
+
+    @if (consultation is not null)
+    {
+        <article class="oracle-answer-panel @consultation.Sign.ElementClass" aria-live="polite">
+            <header class="oracle-answer__header">
+                <div class="oracle-answer__badges">
+                    <span class="answer-badge answer-badge--sign">
+                        <span aria-hidden="true">@consultation.Sign.Symbol</span>
+                        @consultation.Sign.Name
+                    </span>
+                    <span class="answer-badge answer-badge--category">
+                        <span aria-hidden="true">@consultation.ResolvedCategory.Glyph</span>
+                        @if (consultation.CategoryInferred)
+                        {
+                            <span>Auto-routed → @consultation.ResolvedCategory.Label</span>
+                        }
+                        else
+                        {
+                            <span>@consultation.ResolvedCategory.Label</span>
+                        }
+                    </span>
+                </div>
+                <time class="oracle-answer__time" datetime="@consultation.AskedAt.ToString("O")">
+                    @consultation.AskedAt.LocalDateTime.ToString("h:mm tt")
+                </time>
+            </header>
+
+            <blockquote class="oracle-answer__question">“@consultation.Question”</blockquote>
+
+            <div class="oracle-answer__body @(ViewModel.IsAsking ? "is-refreshing" : null)">
+                @foreach (var paragraph in HoroscopeObservatoryViewModel.SplitParagraphs(consultation.Response.Answer))
+                {
+                    <p class="oracle-answer__paragraph">@paragraph</p>
+                }
+            </div>
+
+            <div class="oracle-answer__actions">
+                <button type="button"
+                        class="secondary-button @(ViewModel.CopiedRecently ? "is-success" : null)"
+                        @onclick="ViewModel.CopyLatestAnswerAsync">
+                    @(ViewModel.CopiedRecently ? "✓ Copied" : "Copy Answer")
+                </button>
+
+                <button type="button"
+                        class="secondary-button secondary-button--gold"
+                        disabled="@(!ViewModel.CanAsk)"
+                        @onclick="ViewModel.AskAsync">
+                    @if (ViewModel.IsAsking)
+                    {
+                        <span class="astral-spinner astral-spinner--sm" aria-hidden="true"></span>
+                        <span>Consulting…</span>
+                    }
+                    else
+                    {
+                        <span aria-hidden="true">↻</span>
+                        <span>Ask Again</span>
+                    }
+                </button>
+
+                @if (!string.IsNullOrWhiteSpace(ViewModel.CopyFeedbackMessage))
+                {
+                    <span class="copy-feedback" role="status">@ViewModel.CopyFeedbackMessage</span>
+                }
+            </div>
+
+            <footer class="oracle-telemetry" aria-label="Oracle inference telemetry">
+                <span><span class="telemetry-key">Model</span> @consultation.Response.Model</span>
+                <span><span class="telemetry-key">Device</span> @consultation.Response.Device</span>
+                <span><span class="telemetry-key">Latency</span> @HoroscopeObservatoryViewModel.FormatLatency(consultation.Response.LatencyMs)</span>
+                <span><span class="telemetry-key">Seed</span> @consultation.Response.Seed</span>
+            </footer>
+        </article>
+    }
+
+    @if (ViewModel.History.Count > 0)
+    {
+        <div class="oracle-history">
+            <div class="oracle-history__header">
+                <div class="oracle-history__title-row">
+                    <h3 class="oracle-history__title">Recent Oracle Questions</h3>
+                    <span class="oracle-history__count" aria-label="@ViewModel.History.Count oracle consultations recorded">
+                        @ViewModel.History.Count
+                    </span>
+                </div>
+                <button type="button" class="text-action" @onclick="ViewModel.ClearHistory">
+                    Clear
+                </button>
+            </div>
+
+            <ol class="oracle-history__list">
+                @foreach (var entry in ViewModel.History)
+                {
+                    var isActive = ViewModel.IsActive(entry);
+                    <li>
+                        <button type="button"
+                                class="oracle-history__card @entry.Sign.ElementClass @(isActive ? "is-active" : null)"
+                                aria-current="@(isActive ? "true" : null)"
+                                @onclick="() => ViewModel.SelectConsultation(entry)">
+                            <div class="oracle-history__top">
+                                <span class="oracle-history__meta-sign">
+                                    <span class="oracle-history__symbol" aria-hidden="true">@entry.Sign.Symbol</span>
+                                    <strong>@entry.Sign.Name</strong>
+                                    <span class="oracle-history__category">
+                                        @entry.ResolvedCategory.Glyph @entry.ResolvedCategory.Label@(entry.CategoryInferred ? " · Auto" : null)
+                                    </span>
+                                </span>
+                                <span class="oracle-history__time">@entry.AskedAt.LocalDateTime.ToString("h:mm tt")</span>
+                            </div>
+                            <p class="oracle-history__question">“@entry.Question”</p>
+                            <p class="oracle-history__snippet">@ReadingJournalViewModel.BuildSnippet(entry.Response.Answer, 104)</p>
+                        </button>
+                    </li>
+                }
+            </ol>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public OracleQuestionViewModel ViewModel { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public ZodiacSelectionViewModel Zodiac { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public SidecarReadinessViewModel Readiness { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        Observe(ViewModel, Zodiac, Readiness);
+    }
+
+    private void OnQuestionInput(ChangeEventArgs args)
+    {
+        ViewModel.SetQuestion(args.Value?.ToString());
+    }
+}

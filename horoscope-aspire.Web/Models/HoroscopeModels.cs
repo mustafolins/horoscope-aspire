@@ -84,3 +84,68 @@ public sealed record HoroscopeReadingEntry(
     bool IsDailySeeded,
     DateTimeOffset GeneratedAt,
     HoroscopeGenerateResponse Response);
+
+public sealed record OracleAskRequest
+{
+    [JsonPropertyName("question")]
+    public string Question { get; init; } = string.Empty;
+
+    [JsonPropertyName("sign")]
+    public string? Sign { get; init; }
+
+    [JsonPropertyName("category")]
+    public string? Category { get; init; } = "auto";
+
+    [JsonPropertyName("temperature")]
+    public double Temperature { get; init; } = 0.9;
+
+    [JsonPropertyName("topP")]
+    public double TopP { get; init; } = 0.95;
+
+    [JsonPropertyName("topK")]
+    public int TopK { get; init; } = 40;
+
+    [JsonPropertyName("maxNewTokens")]
+    public int MaxNewTokens { get; init; } = 150;
+
+    [JsonPropertyName("seed")]
+    public int? Seed { get; init; }
+}
+
+public sealed record OracleAskResponse
+{
+    [JsonPropertyName("question")]
+    public string Question { get; init; } = string.Empty;
+
+    [JsonPropertyName("answer")]
+    public string Answer { get; init; } = string.Empty;
+
+    [JsonPropertyName("resolvedCategory")]
+    public string ResolvedCategory { get; init; } = "general";
+
+    [JsonPropertyName("categoryInferred")]
+    public bool CategoryInferred { get; init; }
+
+    [JsonPropertyName("sign")]
+    public string? Sign { get; init; }
+
+    [JsonPropertyName("model")]
+    public string Model { get; init; } = "shahp7575/gpt2-horoscopes";
+
+    [JsonPropertyName("device")]
+    public string Device { get; init; } = "cpu";
+
+    [JsonPropertyName("seed")]
+    public int Seed { get; init; }
+
+    [JsonPropertyName("latencyMs")]
+    public double LatencyMs { get; init; }
+}
+
+public sealed record OracleConsultationEntry(
+    string Question,
+    ZodiacSign Sign,
+    HoroscopeCategory ResolvedCategory,
+    bool CategoryInferred,
+    DateTimeOffset AskedAt,
+    OracleAskResponse Response);

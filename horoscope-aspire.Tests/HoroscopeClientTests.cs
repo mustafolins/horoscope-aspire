@@ -215,6 +215,104 @@ public class HoroscopeClientTests
         });
     }
 
+    [Test]
+    public async Task AskOracleAsyncSerializesRequestAndDeserializesResponse()
+    {
+        HttpRequestMessage? capturedRequest = null;
+        string? capturedBody = null;
+
+        var handler = new StubHttpMessageHandler(async request =>
+        {
+            capturedRequest = request;
+            capturedBody = await request.Content!.ReadAsStringAsync();
+            return JsonResponse(
+                HttpStatusCode.OK,
+                """
+                {
+                  "question": "Should I take the new role?",
+                  "answer": "Quiet confidence opens doors when you move deliberately.",
+                  "resolvedCategory": "career",
+                  "categoryInferred": true,
+                  "sign": "scorpio",
+                  "model": "shahp7575/gpt2-horoscopes",
+                  "device": "cpu",
+                  "seed": 5150,
+                  "latencyMs": 428.5
+                }
+                """);
+        });
+
+        using var httpClient = CreateHttpClient(handler);
+        var client = new HoroscopeClient(httpClient);
+
+        var request = new OracleAskRequest
+        {
+            Question = "Should I take the new role?",
+            Sign = "scorpio",
+            Category = "auto",
+            Temperature = 0.85,
+            TopP = 0.9,
+            TopK = 35,
+            MaxNewTokens = 150,
+            Seed = 5150,
+        };
+
+        var result = await client.AskOracleAsync(request, TestContext.CurrentContext.CancellationToken);
+
+        Assert.That(capturedRequest, Is.Not.Null);
+        Assert.That(capturedBody, Is.Not.Null);
+
+        using var requestJson = JsonDocument.Parse(capturedBody!);
+        var root = requestJson.RootElement;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(capturedRequest!.Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(capturedRequest.RequestUri!.AbsolutePath, Is.EqualTo("/ask"));
+            Assert.That(root.GetProperty("question").GetString(), Is.EqualTo("Should I take the new role?"));
+            Assert.That(root.GetProperty("sign").GetString(), Is.EqualTo("scorpio"));
+            Assert.That(root.GetProperty("category").GetString(), Is.EqualTo("auto"));
+            Assert.That(root.GetProperty("temperature").GetDouble(), Is.EqualTo(0.85).Within(0.0001));
+            Assert.That(root.GetProperty("topP").GetDouble(), Is.EqualTo(0.9).Within(0.0001));
+            Assert.That(root.GetProperty("topK").GetInt32(), Is.EqualTo(35));
+            Assert.That(root.GetProperty("maxNewTokens").GetInt32(), Is.EqualTo(150));
+            Assert.That(root.GetProperty("seed").GetInt32(), Is.EqualTo(5150));
+
+            Assert.That(result.Question, Is.EqualTo("Should I take the new role?"));
+            Assert.That(result.Answer, Is.EqualTo("Quiet confidence opens doors when you move deliberately."));
+            Assert.That(result.ResolvedCategory, Is.EqualTo("career"));
+            Assert.That(result.CategoryInferred, Is.True);
+            Assert.That(result.Sign, Is.EqualTo("scorpio"));
+            Assert.That(result.Model, Is.EqualTo("shahp7575/gpt2-horoscopes"));
+            Assert.That(result.Device, Is.EqualTo("cpu"));
+            Assert.That(result.Seed, Is.EqualTo(5150));
+            Assert.That(result.LatencyMs, Is.EqualTo(428.5).Within(0.01));
+        });
+    }
+
+    [TestCase(HttpStatusCode.BadRequest, "Question must be at least 3 characters long.")]
+    [TestCase(HttpStatusCode.ServiceUnavailable, "Horoscope generation failed: model still loading.")]
+    public void AskOracleAsyncThrowsHoroscopeServiceExceptionWithParsedDetail(
+        HttpStatusCode statusCode,
+        string expectedDetail)
+    {
+        var payload = JsonSerializer.Serialize(new { detail = expectedDetail });
+        var handler = new StubHttpMessageHandler(_ => JsonResponse(statusCode, payload));
+
+        using var httpClient = CreateHttpClient(handler);
+        var client = new HoroscopeClient(httpClient);
+
+        var exception = Assert.ThrowsAsync<HoroscopeServiceException>(() =>
+            client.AskOracleAsync(new OracleAskRequest { Question = "hi" }, TestContext.CurrentContext.CancellationToken));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception, Is.Not.Null);
+            Assert.That(exception!.StatusCode, Is.EqualTo(statusCode));
+            Assert.That(exception.Message, Is.EqualTo(expectedDetail));
+        });
+    }
+
     private static HttpClient CreateHttpClient(HttpMessageHandler handler) =>
         new(handler)
         {

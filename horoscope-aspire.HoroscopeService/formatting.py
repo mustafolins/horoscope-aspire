@@ -27,12 +27,50 @@ _SPECIAL_TOKEN_PATTERN = re.compile(r"<\|[^|>]+\|>")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
 _SENTENCE_END_PATTERN = re.compile(r"[.!?][\"'\u201d\u2019)]*$")
 
+MIN_QUESTION_LENGTH = 3
+MAX_QUESTION_LENGTH = 280
+
+_CATEGORY_KEYWORD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "birthday",
+        re.compile(
+            r"\b(?:birthday|birthdays|bday|solar return|age|turning|year ahead|milestone)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "career",
+        re.compile(
+            r"\b(?:job|jobs|career|work|working|workplace|boss|manager|promotion|salary|raise|interview|business|money|finance|finances|financial|colleague|coworker|office|startup|profession|income|hiring|freelance)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "love",
+        re.compile(
+            r"\b(?:love|romance|romantic|partner|crush|dating|marriage|marry|married|relationship|relationships|heart|ex|boyfriend|girlfriend|spouse|husband|wife|soulmate|flirt|flirting|breakup|affection)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "wellness",
+        re.compile(
+            r"\b(?:health|healthy|wellness|sleep|sleeping|stress|stressed|anxiety|anxious|energy|fitness|body|rest|diet|workout|exercise|mental|burnout|fatigue|healing|mindfulness|meditation|self-care|self care)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
 
 class InvalidCategoryError(ValueError):
     pass
 
 
 class InvalidSignError(ValueError):
+    pass
+
+
+class InvalidQuestionError(ValueError):
     pass
 
 
@@ -63,6 +101,46 @@ def normalize_sign(sign: str | None) -> str | None:
 def build_prompt(category: str) -> str:
     normalized = normalize_category(category)
     return f"<|category|> {normalized} <|horoscope|>"
+
+
+def normalize_question(question: str) -> str:
+    normalized = _WHITESPACE_PATTERN.sub(" ", question).strip()
+    if len(normalized) < MIN_QUESTION_LENGTH:
+        raise InvalidQuestionError(
+            f"Question must be at least {MIN_QUESTION_LENGTH} characters long."
+        )
+    if len(normalized) > MAX_QUESTION_LENGTH:
+        raise InvalidQuestionError(
+            f"Question must be {MAX_QUESTION_LENGTH} characters or fewer."
+        )
+    return normalized
+
+
+def infer_category_from_question(question: str) -> str:
+    normalized = _WHITESPACE_PATTERN.sub(" ", question).strip()
+    if not normalized:
+        return "general"
+
+    best_category = "general"
+    best_score = 0
+    for category, pattern in _CATEGORY_KEYWORD_PATTERNS:
+        matches = {match.group(0).lower() for match in pattern.finditer(normalized)}
+        score = len(matches)
+        if score > best_score:
+            best_score = score
+            best_category = category
+    return best_category
+
+
+def resolve_oracle_category(
+    question: str, category: str | None
+) -> tuple[str, bool]:
+    if category is None:
+        return infer_category_from_question(question), True
+    cleaned = category.strip()
+    if not cleaned or cleaned.lower() == "auto":
+        return infer_category_from_question(question), True
+    return normalize_category(cleaned), False
 
 
 def clean_generated_horoscope(raw_text: str, category: str | None = None) -> str:

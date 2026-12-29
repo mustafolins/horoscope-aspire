@@ -95,4 +95,31 @@ public class WebTests
             Assert.That(document.RootElement.GetProperty("detail").GetString(), Does.Contain("Unsupported category"));
         });
     }
+
+    [Test]
+    public async Task AskHoroscopeOracleRejectsShortQuestion()
+    {
+        var cancellationToken = TestContext.CurrentContext.CancellationToken;
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.horoscope_aspire_AppHost>(cancellationToken);
+
+        await using var app = await appHost.BuildAsync(cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
+        await app.StartAsync(cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
+
+        var httpClient = app.CreateHttpClient("webfrontend");
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("webfrontend", cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
+
+        var response = await httpClient.PostAsJsonAsync(
+            "/api/horoscope/ask",
+            new { question = "hi", sign = "scorpio" },
+            cancellationToken);
+
+        var content = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var document = JsonDocument.Parse(content);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(document.RootElement.GetProperty("detail").GetString(), Is.Not.Empty);
+        });
+    }
 }

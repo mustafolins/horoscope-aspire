@@ -12,6 +12,7 @@ public interface IHoroscopeClient
     Task<HoroscopeReadinessResponse> GetReadinessAsync(CancellationToken cancellationToken = default);
     Task<HoroscopeWarmupResponse> WarmupAsync(CancellationToken cancellationToken = default);
     Task<HoroscopeGenerateResponse> GenerateAsync(HoroscopeGenerateRequest request, CancellationToken cancellationToken = default);
+    Task<OracleAskResponse> AskOracleAsync(OracleAskRequest request, CancellationToken cancellationToken = default);
 }
 
 public sealed class HoroscopeServiceException(string message, HttpStatusCode statusCode)
@@ -66,6 +67,25 @@ public sealed class HoroscopeClient(HttpClient httpClient) : IHoroscopeClient
         }
 
         var payload = await response.Content.ReadFromJsonAsync<HoroscopeGenerateResponse>(cancellationToken);
+        return payload ?? throw new HoroscopeServiceException(
+            "Horoscope service returned an empty response.",
+            HttpStatusCode.BadGateway);
+    }
+
+    public async Task<OracleAskResponse> AskOracleAsync(
+        OracleAskRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync("ask", request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var detail = await TryReadErrorDetailAsync(response, cancellationToken);
+            throw new HoroscopeServiceException(
+                detail ?? $"Horoscope service returned HTTP {(int)response.StatusCode}.",
+                response.StatusCode);
+        }
+
+        var payload = await response.Content.ReadFromJsonAsync<OracleAskResponse>(cancellationToken);
         return payload ?? throw new HoroscopeServiceException(
             "Horoscope service returned an empty response.",
             HttpStatusCode.BadGateway);

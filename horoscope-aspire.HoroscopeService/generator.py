@@ -11,7 +11,9 @@ from formatting import (
     build_prompt,
     clean_generated_horoscope,
     normalize_category,
+    normalize_question,
     normalize_sign,
+    resolve_oracle_category,
 )
 
 
@@ -28,6 +30,18 @@ class GenerationOptions:
     top_p: float = 0.95
     top_k: int = 40
     max_new_tokens: int = 160
+    seed: int | None = None
+
+
+@dataclass(frozen=True)
+class OracleAskOptions:
+    question: str
+    sign: str | None = None
+    category: str | None = "auto"
+    temperature: float = 0.9
+    top_p: float = 0.95
+    top_k: int = 40
+    max_new_tokens: int = 150
     seed: int | None = None
 
 
@@ -142,6 +156,41 @@ class HoroscopeGenerator:
         return {
             "horoscope": horoscope_text,
             "category": category,
+            "sign": sign,
+            "model": self._model_id,
+            "device": self._device,
+            "seed": effective_seed,
+            "latencyMs": round((time.perf_counter() - started_at) * 1000, 1),
+        }
+
+    async def ask_async(self, options: OracleAskOptions) -> dict[str, object]:
+        started_at = time.perf_counter()
+        question = normalize_question(options.question)
+        sign = normalize_sign(options.sign)
+        resolved_category, category_inferred = resolve_oracle_category(
+            question, options.category
+        )
+        effective_seed = (
+            options.seed if options.seed is not None else secrets.randbelow(2**31 - 1)
+        )
+
+        await self.load_async()
+        async with self._inference_lock:
+            answer_text = await asyncio.to_thread(
+                self._generate_sync,
+                resolved_category,
+                options.temperature,
+                options.top_p,
+                options.top_k,
+                options.max_new_tokens,
+                effective_seed,
+            )
+
+        return {
+            "question": question,
+            "answer": answer_text,
+            "resolvedCategory": resolved_category,
+            "categoryInferred": category_inferred,
             "sign": sign,
             "model": self._model_id,
             "device": self._device,

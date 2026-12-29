@@ -33,6 +33,7 @@ builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewM
 builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().Zodiac);
 builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().Tuning);
 builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().Journal);
+builder.Services.AddScoped(sp => sp.GetRequiredService<HoroscopeObservatoryViewModel>().OracleQuestion);
 
 var app = builder.Build();
 
@@ -100,6 +101,55 @@ app.MapPost("/api/horoscope/generate", async Task<IResult> (
 })
 .DisableAntiforgery()
 .WithName("GenerateHoroscope");
+
+app.MapPost("/api/horoscope/ask", async Task<IResult> (
+    OracleAskRequest request,
+    IHoroscopeClient client,
+    CancellationToken cancellationToken) =>
+{
+    var trimmedQuestion = request.Question?.Trim() ?? string.Empty;
+    if (trimmedQuestion.Length < OracleQuestionViewModel.MinQuestionLength ||
+        trimmedQuestion.Length > OracleQuestionViewModel.MaxQuestionLength)
+    {
+        return Results.BadRequest(new
+        {
+            detail = $"Question must be between {OracleQuestionViewModel.MinQuestionLength} and {OracleQuestionViewModel.MaxQuestionLength} characters."
+        });
+    }
+
+    var isAutoCategory = string.IsNullOrWhiteSpace(request.Category) ||
+        string.Equals(request.Category.Trim(), OracleQuestionViewModel.AutoFocusMode, StringComparison.OrdinalIgnoreCase);
+
+    if (!isAutoCategory && !HoroscopeCatalog.IsValidCategory(request.Category))
+    {
+        return Results.BadRequest(new
+        {
+            detail = $"Unsupported category '{request.Category}'. Choose 'auto' or one of: general, career, love, wellness, birthday."
+        });
+    }
+
+    if (!string.IsNullOrWhiteSpace(request.Sign) && ZodiacCatalog.FindById(request.Sign) is null)
+    {
+        return Results.BadRequest(new
+        {
+            detail = $"Unsupported zodiac sign '{request.Sign}'."
+        });
+    }
+
+    try
+    {
+        var result = await client.AskOracleAsync(request, cancellationToken);
+        return Results.Ok(result);
+    }
+    catch (HoroscopeServiceException ex)
+    {
+        return Results.Problem(
+            detail: ex.Message,
+            statusCode: (int)ex.StatusCode);
+    }
+})
+.DisableAntiforgery()
+.WithName("AskHoroscopeOracle");
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

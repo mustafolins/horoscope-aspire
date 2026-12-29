@@ -34,6 +34,7 @@ public sealed class HoroscopeObservatoryViewModel : ViewModelBase, IAsyncDisposa
         Zodiac = new ZodiacSelectionViewModel(Today);
         Tuning = new OracleTuningViewModel();
         Journal = new ReadingJournalViewModel();
+        OracleQuestion = new OracleQuestionViewModel(_horoscopeClient, _interop, Readiness, Zodiac, Tuning, _timeProvider);
 
         Zodiac.PropertyChanged += OnZodiacPropertyChanged;
         Tuning.PropertyChanged += OnTuningPropertyChanged;
@@ -46,6 +47,8 @@ public sealed class HoroscopeObservatoryViewModel : ViewModelBase, IAsyncDisposa
     public OracleTuningViewModel Tuning { get; }
 
     public ReadingJournalViewModel Journal { get; }
+
+    public OracleQuestionViewModel OracleQuestion { get; }
 
     public DateOnly Today { get; }
 
@@ -330,6 +333,7 @@ public sealed class HoroscopeObservatoryViewModel : ViewModelBase, IAsyncDisposa
         CancelCopyFeedbackTimer();
         _disposeCts.Dispose();
 
+        await OracleQuestion.DisposeAsync();
         await Readiness.DisposeAsync();
     }
 }

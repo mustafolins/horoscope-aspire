@@ -507,6 +507,235 @@ public class ViewModelTests
         });
     }
 
+    [Test]
+    public async Task OracleQuestionTracksBoundsTruncationCanAskAndFocusMode()
+    {
+        await using var observatory = new HoroscopeObservatoryViewModel(
+            new FakeHoroscopeClient(),
+            new FakeObservatoryInterop(),
+            new FixedTimeProvider());
+
+        var vm = observatory.OracleQuestion;
+        var changedProperties = new List<string?>();
+        vm.PropertyChanged += (_, args) => changedProperties.Add(args.PropertyName);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Question, Is.EqualTo(string.Empty));
+            Assert.That(vm.RemainingCharacters, Is.EqualTo(OracleQuestionViewModel.MaxQuestionLength));
+            Assert.That(vm.CanAsk, Is.False);
+            Assert.That(vm.FocusMode, Is.EqualTo(OracleQuestionViewModel.AutoFocusMode));
+            Assert.That(OracleQuestionViewModel.SuggestedPrompts, Has.Count.GreaterThanOrEqualTo(4));
+        });
+
+        vm.SetQuestion("  hi  ");
+        Assert.That(vm.CanAsk, Is.False);
+
+        var oversized = new string('x', OracleQuestionViewModel.MaxQuestionLength + 40);
+        vm.SetQuestion(oversized);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Question.Length, Is.EqualTo(OracleQuestionViewModel.MaxQuestionLength));
+            Assert.That(vm.RemainingCharacters, Is.EqualTo(0));
+            Assert.That(vm.CanAsk, Is.True);
+            Assert.That(changedProperties, Contains.Item(nameof(OracleQuestionViewModel.Question)));
+            Assert.That(changedProperties, Contains.Item(nameof(OracleQuestionViewModel.RemainingCharacters)));
+            Assert.That(changedProperties, Contains.Item(nameof(OracleQuestionViewModel.CanAsk)));
+        });
+
+        var prompt = OracleQuestionViewModel.SuggestedPrompts[0];
+        vm.UseSuggestedPrompt(prompt);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Question, Is.EqualTo(prompt));
+            Assert.That(vm.RemainingCharacters, Is.EqualTo(OracleQuestionViewModel.MaxQuestionLength - prompt.Length));
+            Assert.That(vm.CanAsk, Is.True);
+        });
+
+        vm.SetFocusMode("CAREER");
+        Assert.That(vm.FocusMode, Is.EqualTo("career"));
+
+        vm.SetFocusMode("invalid-focus");
+        Assert.That(vm.FocusMode, Is.EqualTo("career"));
+
+        vm.SetFocusMode("AUTO");
+        Assert.That(vm.FocusMode, Is.EqualTo(OracleQuestionViewModel.AutoFocusMode));
+    }
+
+    [Test]
+    public async Task OracleQuestionAskAsyncRecordsConsultationCapsHistoryAndMarksReadiness()
+    {
+        var fixedNow = new DateTimeOffset(2026, 9, 10, 18, 0, 0, TimeSpan.Zero);
+        var sequence = 0;
+        var client = new FakeHoroscopeClient
+        {
+            AskHandler = request => Task.FromResult(new OracleAskResponse
+            {
+                Question = request.Question,
+                Answer = $"Oracle guidance #{++sequence}.",
+                ResolvedCategory = request.Category == "auto" ? "career" : request.Category!,
+                CategoryInferred = request.Category == "auto",
+                Sign = request.Sign,
+                Model = "shahp7575/gpt2-horoscopes",
+                Device = "cpu",
+                Seed = 3000 + sequence,
+                LatencyMs = 310.0,
+            }),
+        };
+
+        await using var observatory = new HoroscopeObservatoryViewModel(
+            client,
+            new FakeObservatoryInterop(),
+            new FixedTimeProvider(fixedNow));
+
+        observatory.Zodiac.SelectSign(ZodiacCatalog.FindById("scorpio")!);
+        observatory.Tuning.SetTemperature(1.05);
+        observatory.Tuning.SetMaxNewTokens(140);
+
+        var vm = observatory.OracleQuestion;
+        for (var i = 1; i <= OracleQuestionViewModel.MaxHistoryEntries + 2; i++)
+        {
+            vm.SetQuestion($"  Should I pursue opportunity #{i}?  ");
+            await vm.AskAsync();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(client.AskRequests, Has.Count.EqualTo(OracleQuestionViewModel.MaxHistoryEntries + 2));
+            Assert.That(client.AskRequests[0].Question, Is.EqualTo("Should I pursue opportunity #1?"));
+            Assert.That(client.AskRequests[0].Sign, Is.EqualTo("scorpio"));
+            Assert.That(client.AskRequests[0].Category, Is.EqualTo(OracleQuestionViewModel.AutoFocusMode));
+            Assert.That(client.AskRequests[0].Temperature, Is.EqualTo(1.05));
+            Assert.That(client.AskRequests[0].MaxNewTokens, Is.EqualTo(140));
+
+            Assert.That(vm.History, Has.Count.EqualTo(OracleQuestionViewModel.MaxHistoryEntries));
+            Assert.That(vm.LatestConsultation, Is.Not.Null);
+            Assert.That(vm.LatestConsultation, Is.SameAs(vm.History[0]));
+            Assert.That(vm.LatestConsultation!.Question, Is.EqualTo($"Should I pursue opportunity #{OracleQuestionViewModel.MaxHistoryEntries + 2}?"));
+            Assert.That(vm.LatestConsultation.ResolvedCategory.Id, Is.EqualTo("career"));
+            Assert.That(vm.LatestConsultation.CategoryInferred, Is.True);
+            Assert.That(vm.LatestConsultation.AskedAt, Is.EqualTo(fixedNow));
+            Assert.That(vm.IsAsking, Is.False);
+            Assert.That(observatory.Readiness.IsReady, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task OracleQuestionHandlesValidationServiceAndNetworkErrorsAndDismiss()
+    {
+        var client = new FakeHoroscopeClient
+        {
+            AskHandler = _ => throw new HoroscopeServiceException("Model warming up.", HttpStatusCode.ServiceUnavailable),
+        };
+
+        await using var observatory = new HoroscopeObservatoryViewModel(
+            client,
+            new FakeObservatoryInterop(),
+            new FixedTimeProvider());
+
+        var vm = observatory.OracleQuestion;
+        vm.SetQuestion("hi");
+        await vm.AskAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(client.AskRequests, Is.Empty);
+            Assert.That(vm.ErrorMessage, Does.Contain("at least 3"));
+        });
+
+        vm.SetQuestion("What awaits my career this week?");
+        Assert.That(vm.ErrorMessage, Is.Null);
+
+        await vm.AskAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.ErrorMessage, Is.EqualTo("Model warming up."));
+            Assert.That(vm.IsAsking, Is.False);
+        });
+
+        vm.DismissError();
+        Assert.That(vm.ErrorMessage, Is.Null);
+
+        client.AskHandler = _ => throw new HttpRequestException("Sidecar down");
+        await vm.AskAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.ErrorMessage, Does.Contain("Could not reach the horoscope sidecar"));
+            Assert.That(observatory.Readiness.Status, Is.EqualTo(SidecarStatus.Offline));
+        });
+    }
+
+    [Test]
+    public async Task OracleQuestionSelectConsultationClearHistoryAndCopyLatestAnswer()
+    {
+        var interop = new FakeObservatoryInterop { CopyResult = true };
+        var client = new FakeHoroscopeClient
+        {
+            AskHandler = request => Task.FromResult(new OracleAskResponse
+            {
+                Question = request.Question,
+                Answer = $"Answer for: {request.Question}",
+                ResolvedCategory = "love",
+                CategoryInferred = true,
+                Sign = request.Sign,
+                Model = "shahp7575/gpt2-horoscopes",
+                Device = "cpu",
+                Seed = 8080,
+                LatencyMs = 225.0,
+            }),
+        };
+
+        await using var observatory = new HoroscopeObservatoryViewModel(
+            client,
+            interop,
+            new FixedTimeProvider());
+
+        var vm = observatory.OracleQuestion;
+        vm.SetQuestion("Will love bloom this spring?");
+        await vm.AskAsync();
+        var first = vm.LatestConsultation!;
+
+        vm.SetQuestion("How can I deepen trust right now?");
+        await vm.AskAsync();
+        var second = vm.LatestConsultation!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsActive(second), Is.True);
+            Assert.That(vm.IsActive(first), Is.False);
+        });
+
+        vm.SelectConsultation(first);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.LatestConsultation, Is.SameAs(first));
+            Assert.That(vm.IsActive(first), Is.True);
+            Assert.That(vm.IsActive(second), Is.False);
+        });
+
+        await vm.CopyLatestAnswerAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(interop.CopiedTexts, Has.Count.EqualTo(1));
+            Assert.That(interop.CopiedTexts[0], Does.Contain("Will love bloom this spring?").And.Contain("Auto-routed"));
+            Assert.That(vm.CopiedRecently, Is.True);
+            Assert.That(vm.CopyFeedbackMessage, Is.EqualTo("Copied to clipboard"));
+        });
+
+        interop.CopyResult = false;
+        await vm.CopyLatestAnswerAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CopiedRecently, Is.False);
+            Assert.That(vm.CopyFeedbackMessage, Does.Contain("denied"));
+        });
+
+        vm.ClearHistory();
+        Assert.That(vm.History, Is.Empty);
+    }
+
     private static HoroscopeReadingEntry CreateReadingEntry(
         string text,
         int seed,
@@ -541,6 +770,7 @@ public class ViewModelTests
     private sealed class FakeHoroscopeClient : IHoroscopeClient
     {
         public List<HoroscopeGenerateRequest> GenerateRequests { get; } = [];
+        public List<OracleAskRequest> AskRequests { get; } = [];
 
         public Func<CancellationToken, Task<HoroscopeReadinessResponse>> ReadinessHandler { get; set; } =
             _ => Task.FromResult(new HoroscopeReadinessResponse { Ready = false, Loading = true });
@@ -558,6 +788,18 @@ public class ViewModelTests
                 LatencyMs = 200.0,
             });
 
+        public Func<OracleAskRequest, Task<OracleAskResponse>> AskHandler { get; set; } =
+            request => Task.FromResult(new OracleAskResponse
+            {
+                Question = request.Question,
+                Answer = "Trust steady instinct when crossroads appear.",
+                ResolvedCategory = request.Category is null or "auto" ? "general" : request.Category,
+                CategoryInferred = request.Category is null or "auto",
+                Sign = request.Sign,
+                Seed = request.Seed ?? 202,
+                LatencyMs = 210.0,
+            });
+
         public Task<HoroscopeReadinessResponse> GetReadinessAsync(CancellationToken cancellationToken = default) =>
             ReadinessHandler(cancellationToken);
 
@@ -570,6 +812,14 @@ public class ViewModelTests
         {
             GenerateRequests.Add(request);
             return GenerateHandler(request);
+        }
+
+        public Task<OracleAskResponse> AskOracleAsync(
+            OracleAskRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            AskRequests.Add(request);
+            return AskHandler(request);
         }
     }
 
