@@ -61,7 +61,7 @@ public sealed class SidecarReadinessViewModel : ViewModelBase, IAsyncDisposable
         SidecarStatus.Ready => _readiness is not null
             ? $"{ShortModelName(_readiness.Model)} · {_readiness.Device}"
             : "Model loaded",
-        SidecarStatus.Warming => _detail ?? "Loading gpt2-horoscopes weights…",
+        SidecarStatus.Warming => _detail ?? "Loading Qwen2.5-3B-Instruct weights…",
         _ => _detail ?? "Waiting for Python sidecar…",
     };
 
@@ -127,10 +127,24 @@ public sealed class SidecarReadinessViewModel : ViewModelBase, IAsyncDisposable
 
     public static string ShortModelName(string model)
     {
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            return string.Empty;
+        }
+
         var slashIndex = model.LastIndexOf('/');
-        return slashIndex >= 0 && slashIndex < model.Length - 1
+        var name = slashIndex >= 0 && slashIndex < model.Length - 1
             ? model[(slashIndex + 1)..]
             : model;
+
+        const string ggufSuffix = "-GGUF";
+        if (name.Length > ggufSuffix.Length &&
+            name.EndsWith(ggufSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return name[..^ggufSuffix.Length];
+        }
+
+        return name;
     }
 
     private async Task RunWarmupAndPollReadinessAsync(CancellationToken cancellationToken)
@@ -202,7 +216,7 @@ public sealed class SidecarReadinessViewModel : ViewModelBase, IAsyncDisposable
             }
             else if (_status != SidecarStatus.Ready)
             {
-                UpdateState(SidecarStatus.Warming, "Warming gpt2-horoscopes model…");
+                UpdateState(SidecarStatus.Warming, "Warming Qwen2.5-3B-Instruct model…");
             }
         }
         catch (OperationCanceledException)
@@ -232,7 +246,7 @@ public sealed class SidecarReadinessViewModel : ViewModelBase, IAsyncDisposable
             }
             else if (status.Loading)
             {
-                UpdateState(SidecarStatus.Warming, "Loading gpt2-horoscopes weights…", readiness: status, setReadiness: true);
+                UpdateState(SidecarStatus.Warming, "Loading Qwen2.5-3B-Instruct weights…", readiness: status, setReadiness: true);
             }
             else
             {

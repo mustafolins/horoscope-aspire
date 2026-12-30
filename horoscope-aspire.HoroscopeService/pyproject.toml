@@ -1,13 +1,16 @@
 [project]
 name = "horoscope-aspire-horoscope-service"
 version = "0.1.0"
-description = "Local GPT-2 horoscope generation sidecar for horoscope-aspire"
+description = "Local Qwen2.5-3B-Instruct GGUF horoscope generation sidecar for horoscope-aspire"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.116,<1",
+    "huggingface-hub>=0.30,<2",
+    "llama-cpp-python==0.3.16; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "llama-cpp-python>=0.3,<1; sys_platform != 'linux' or platform_machine != 'x86_64'",
+    "nvidia-cublas-cu12>=12.4,<13; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "nvidia-cuda-runtime-cu12>=12.4,<13; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "pydantic>=2.11,<3",
-    "torch>=2.8,<3",
-    "transformers>=4.57,<6",
     "uvicorn[standard]>=0.35,<1",
 ]
 
@@ -17,9 +20,17 @@ dev = [
 ]
 
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+llama-cpp-python = [
+    { index = "llama-cpp-cu124", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+    { index = "llama-cpp-cpu", marker = "sys_platform != 'linux' or platform_machine != 'x86_64'" },
+]
 
 [[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
+name = "llama-cpp-cu124"
+url = "https://abetlen.github.io/llama-cpp-python/whl/cu124"
+explicit = true
+
+[[tool.uv.index]]
+name = "llama-cpp-cpu"
+url = "https://abetlen.github.io/llama-cpp-python/whl/cpu"
 explicit = true

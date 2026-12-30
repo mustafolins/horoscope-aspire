@@ -83,6 +83,10 @@ public class ViewModelTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(OracleTuningViewModel.DefaultTemperature, Is.EqualTo(0.8));
+            Assert.That(OracleTuningViewModel.MinMaxTokens, Is.EqualTo(120));
+            Assert.That(OracleTuningViewModel.MaxMaxTokens, Is.EqualTo(480));
+            Assert.That(OracleTuningViewModel.DefaultMaxTokens, Is.EqualTo(320));
             Assert.That(vm.SelectedCategory.Id, Is.EqualTo("general"));
             Assert.That(vm.IsDailyMode, Is.True);
             Assert.That(vm.IsTuningExpanded, Is.False);
@@ -202,7 +206,7 @@ public class ViewModelTests
         {
             Ready = true,
             Loading = false,
-            Model = "shahp7575/gpt2-horoscopes",
+            Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
             Device = "cpu",
             Categories = ["general", "career", "love", "wellness", "birthday"],
         };
@@ -221,6 +225,7 @@ public class ViewModelTests
             Assert.That(vm.IsReady, Is.False);
             Assert.That(vm.StatusClass, Is.EqualTo("status-warming"));
             Assert.That(vm.StatusLabel, Is.EqualTo("Warming"));
+            Assert.That(vm.Subtext, Does.Contain("Qwen2.5-3B-Instruct"));
         });
 
         await vm.RetryAsync();
@@ -232,7 +237,7 @@ public class ViewModelTests
             Assert.That(vm.Readiness, Is.EqualTo(readyResponse));
             Assert.That(vm.StatusClass, Is.EqualTo("status-ready"));
             Assert.That(vm.StatusLabel, Is.EqualTo("Ready"));
-            Assert.That(vm.Subtext, Is.EqualTo("gpt2-horoscopes · cpu"));
+            Assert.That(vm.Subtext, Is.EqualTo("Qwen2.5-3B-Instruct · cpu"));
         });
 
         vm.MarkOffline("Sidecar unreachable.");
@@ -245,14 +250,15 @@ public class ViewModelTests
             Assert.That(vm.Subtext, Is.EqualTo("Sidecar unreachable."));
         });
 
-        vm.MarkReadyFromGeneration("shahp7575/gpt2-horoscopes", "cuda");
+        vm.MarkReadyFromGeneration("Qwen/Qwen2.5-3B-Instruct-GGUF", "cuda");
         Assert.Multiple(() =>
         {
             Assert.That(vm.Status, Is.EqualTo(SidecarStatus.Ready));
             Assert.That(vm.IsReady, Is.True);
-            Assert.That(vm.Subtext, Is.EqualTo("gpt2-horoscopes · cuda"));
-            Assert.That(SidecarReadinessViewModel.ShortModelName("shahp7575/gpt2-horoscopes"), Is.EqualTo("gpt2-horoscopes"));
-            Assert.That(SidecarReadinessViewModel.ShortModelName("gpt2-horoscopes"), Is.EqualTo("gpt2-horoscopes"));
+            Assert.That(vm.Subtext, Is.EqualTo("Qwen2.5-3B-Instruct · cuda"));
+            Assert.That(SidecarReadinessViewModel.ShortModelName("Qwen/Qwen2.5-3B-Instruct-GGUF"), Is.EqualTo("Qwen2.5-3B-Instruct"));
+            Assert.That(SidecarReadinessViewModel.ShortModelName("Qwen2.5-3B-Instruct-GGUF"), Is.EqualTo("Qwen2.5-3B-Instruct"));
+            Assert.That(SidecarReadinessViewModel.ShortModelName("Qwen2.5-3B-Instruct"), Is.EqualTo("Qwen2.5-3B-Instruct"));
         });
 
         // Double dispose must remain safe.
@@ -341,7 +347,7 @@ public class ViewModelTests
                 Horoscope = $"Guidance for {request.Sign} ({request.Category}).",
                 Category = request.Category,
                 Sign = request.Sign,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = request.Seed ?? 7777,
                 LatencyMs = 420.0,
@@ -496,11 +502,11 @@ public class ViewModelTests
     [Test]
     public void ObservatoryStaticFormattingHelpersSplitParagraphsAndFormatLatency()
     {
-        var paragraphs = HoroscopeObservatoryViewModel.SplitParagraphs("First line.\n\n  Second line.  \r\n");
+        var paragraphs = HoroscopeObservatoryViewModel.SplitParagraphs("First paragraph.\n\n  Second paragraph.  \r\n\r\nThird paragraph.\r\n");
 
         Assert.Multiple(() =>
         {
-            Assert.That(paragraphs, Is.EqualTo(new[] { "First line.", "Second line." }));
+            Assert.That(paragraphs, Is.EqualTo(new[] { "First paragraph.", "Second paragraph.", "Third paragraph." }));
             Assert.That(HoroscopeObservatoryViewModel.SplitParagraphs("   "), Is.Empty);
             Assert.That(HoroscopeObservatoryViewModel.FormatLatency(315.4), Is.EqualTo("315 ms"));
             Assert.That(HoroscopeObservatoryViewModel.FormatLatency(1850.0), Is.EqualTo("1.85 s (1850 ms)"));
@@ -577,7 +583,7 @@ public class ViewModelTests
                 ResolvedCategory = request.Category == "auto" ? "career" : request.Category!,
                 CategoryInferred = request.Category == "auto",
                 Sign = request.Sign,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = 3000 + sequence,
                 LatencyMs = 310.0,
@@ -680,7 +686,7 @@ public class ViewModelTests
                 ResolvedCategory = "love",
                 CategoryInferred = true,
                 Sign = request.Sign,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = 8080,
                 LatencyMs = 225.0,
@@ -752,7 +758,7 @@ public class ViewModelTests
                 Horoscope = text,
                 Category = categoryId,
                 Sign = signId,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = seed,
                 LatencyMs = 250.0,

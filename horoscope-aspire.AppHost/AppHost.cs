@@ -21,7 +21,7 @@ var horoscopeService = builder.AddUvicornApp(
     .WithHttpEndpoint(env: "PORT")
     .WithEnvironment("UVICORN_HOST", "0.0.0.0")
     .WithEnvironment("UVICORN_WORKERS", "1")
-    .WithEnvironment("HOROSCOPE_DEVICE", "cpu")
+    .WithEnvironment("HOROSCOPE_DEVICE", "auto")
     .WithEnvironment(
         "HF_HOME",
         Path.Combine(

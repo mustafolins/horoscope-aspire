@@ -9,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add service defaults & Aspire client integrations.
 builder.AddServiceDefaults();
 
-// Allow generous timeouts for first-run Hugging Face model downloads and CPU generation.
+// Allow generous timeouts for first-run Hugging Face model downloads and local inference.
 builder.Services.ConfigureAll<HttpStandardResilienceOptions>(options =>
 {
     options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(120);

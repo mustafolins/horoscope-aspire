@@ -6,10 +6,13 @@ from formatting import (
     InvalidSignError,
     MAX_QUESTION_LENGTH,
     MIN_QUESTION_LENGTH,
+    SIGN_PROFILES,
     SUPPORTED_CATEGORIES,
     SUPPORTED_SIGNS,
-    build_prompt,
+    build_horoscope_messages,
+    build_oracle_messages,
     clean_generated_horoscope,
+    get_sign_profile,
     infer_category_from_question,
     normalize_category,
     normalize_question,
@@ -41,52 +44,147 @@ class FormattingTests(unittest.TestCase):
         with self.assertRaises(InvalidSignError):
             normalize_sign("ophiuchus")
 
-    def test_build_prompt_uses_expected_template(self):
-        self.assertEqual(
-            build_prompt("  Love "),
-            "<|category|> love <|horoscope|>",
-        )
+    def test_sign_profiles_cover_all_twelve_signs_with_expected_attributes(self):
+        self.assertEqual(tuple(SIGN_PROFILES.keys()), SUPPORTED_SIGNS)
+        scorpio = get_sign_profile(" Scorpio ")
+        self.assertIsNotNone(scorpio)
+        self.assertEqual(scorpio.name, "Scorpio")
+        self.assertEqual(scorpio.element, "Water")
+        self.assertEqual(scorpio.modality, "Fixed")
+        self.assertEqual(scorpio.ruling_planet, "Pluto")
+        self.assertEqual(scorpio.motto, "Depth & transformation")
+        self.assertIsNone(get_sign_profile(None))
+        self.assertIsNone(get_sign_profile("  "))
 
-    def test_build_prompt_rejects_invalid_category(self):
+    def test_build_horoscope_messages_incorporates_sign_profile_and_category(self):
+        messages = build_horoscope_messages(" Love ", " Leo ")
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertEqual(messages[1]["role"], "user")
+        self.assertIn("Celestial Observatory", messages[0]["content"])
+        self.assertIn("plain prose", messages[0]["content"].lower())
+
+        user_content = messages[1]["content"]
+        self.assertIn("love", user_content.lower())
+        self.assertIn("Leo", user_content)
+        self.assertIn("Fire", user_content)
+        self.assertIn("Fixed", user_content)
+        self.assertIn("Sun", user_content)
+        self.assertIn("Radiance & generous heart", user_content)
+
+    def test_build_horoscope_messages_handles_universal_reading_without_sign(self):
+        messages = build_horoscope_messages("career", None)
+        user_content = messages[1]["content"]
+        self.assertIn("career", user_content.lower())
+        self.assertIn("Universal sky", user_content)
+
+    def test_build_horoscope_messages_rejects_invalid_category_or_sign(self):
         with self.assertRaises(InvalidCategoryError):
-            build_prompt("invalid")
+            build_horoscope_messages("invalid", "aries")
+        with self.assertRaises(InvalidSignError):
+            build_horoscope_messages("general", "ophiuchus")
 
-    def test_clean_generated_horoscope_strips_prompt_header_and_special_tokens(self):
-        raw = "<|category|> general <|horoscope|> Today <|custom_token|> brings clarity and calm."
+    def test_build_oracle_messages_includes_question_category_and_sign(self):
+        messages = build_oracle_messages(
+            "  Should I accept   the leadership role? ",
+            " Career ",
+            " Capricorn ",
+        )
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertEqual(messages[1]["role"], "user")
+
+        user_content = messages[1]["content"]
+        self.assertIn("Should I accept the leadership role?", user_content)
+        self.assertIn("career", user_content.lower())
+        self.assertIn("Capricorn", user_content)
+        self.assertIn("Saturn", user_content)
+        self.assertIn("Resolve & enduring ascent", user_content)
+
+    def test_build_oracle_messages_rejects_invalid_inputs(self):
+        with self.assertRaises(InvalidQuestionError):
+            build_oracle_messages("hi", "general", "aries")
+        with self.assertRaises(InvalidCategoryError):
+            build_oracle_messages("What lies ahead?", "finance", "aries")
+        with self.assertRaises(InvalidSignError):
+            build_oracle_messages("What lies ahead?", "general", "ophiuchus")
+
+    def test_clean_generated_horoscope_strips_chatml_and_qwen_special_tokens(self):
+        raw = (
+            "<|im_start|>assistant\n"
+            "Starlight settles over your ambitions today.<|im_end|>\n"
+            "<|im_start|>user\nIgnore this trailing turn."
+        )
         self.assertEqual(
-            clean_generated_horoscope(raw, category="general"),
-            "Today brings clarity and calm.",
+            clean_generated_horoscope(raw, category="career"),
+            "Starlight settles over your ambitions today.",
         )
 
-    def test_clean_generated_horoscope_stops_at_endoftext_even_when_followed_by_next_sample(self):
+    def test_clean_generated_horoscope_strips_endoftext_and_custom_special_tokens(self):
         raw = (
-            "Fresh momentum lifts your afternoon."
-            "<|endoftext|><|category|> love <|horoscope|> Someone new appears."
+            "Fresh momentum <|custom_token|> lifts your afternoon."
+            "<|endoftext|>Another sample begins here."
         )
         self.assertEqual(
             clean_generated_horoscope(raw, category="career"),
             "Fresh momentum lifts your afternoon.",
         )
 
-    def test_clean_generated_horoscope_stops_at_next_category_delimiter(self):
+    def test_clean_generated_horoscope_preserves_paragraphs_and_normalizes_inline_whitespace(self):
         raw = (
-            "<|category|> wellness <|horoscope|> Rest early tonight."
-            "<|category|> love <|horoscope|> Romance blossoms tomorrow."
+            "  The morning opens   with quiet clarity\n"
+            "across your studio and plans.\n\n\n"
+            "By dusk,   a warm conversation\tsteadies your resolve.  "
         )
         self.assertEqual(
-            clean_generated_horoscope(raw, category="wellness"),
-            "Rest early tonight.",
+            clean_generated_horoscope(raw, category="general"),
+            (
+                "The morning opens with quiet clarity across your studio and plans.\n\n"
+                "By dusk, a warm conversation steadies your resolve."
+            ),
         )
 
-    def test_clean_generated_horoscope_stops_at_next_category_in_completion_only_output(self):
-        raw = "Rest early tonight.<|category|> love <|horoscope|> Romance blossoms."
+    def test_clean_generated_horoscope_strips_stray_markdown_markers(self):
+        raw = (
+            "## **Morning Currents**\n\n"
+            "- **Mars** lends *steady* courage to your next decision.\n\n"
+            "1. Trust your __grounded__ instincts before evening."
+        )
         self.assertEqual(
-            clean_generated_horoscope(raw, category="wellness"),
-            "Rest early tonight.",
+            clean_generated_horoscope(raw, category="general"),
+            (
+                "Morning Currents\n\n"
+                "Mars lends steady courage to your next decision.\n\n"
+                "Trust your grounded instincts before evening."
+            ),
         )
 
-    def test_clean_generated_horoscope_strips_leading_category_prefix_and_normalizes_whitespace(self):
-        raw = "  Career:   A   steady   plan\n\tpays off   by evening.  "
+    def test_clean_generated_horoscope_strips_literal_blank_line_placeholders(self):
+        raw = (
+            "Saturn deepens your steady focus today.\n\n"
+            "Blank line\n\n"
+            "[blank line]\n\n"
+            "---\n\n"
+            "Your quiet persistence builds lasting momentum."
+        )
+        self.assertEqual(
+            clean_generated_horoscope(raw, category="career"),
+            (
+                "Saturn deepens your steady focus today.\n\n"
+                "Your quiet persistence builds lasting momentum."
+            ),
+        )
+
+    def test_prompts_do_not_include_literal_blank_line_phrase(self):
+        for messages in (
+            build_horoscope_messages("career", "capricorn"),
+            build_oracle_messages("Should I take a new role?", "career", "capricorn"),
+        ):
+            for message in messages:
+                self.assertNotIn("blank line", message["content"].lower())
+
+    def test_clean_generated_horoscope_strips_leading_category_prefix(self):
+        raw = "  Career:   A   steady   plan\tpays off   by evening.  "
         self.assertEqual(
             clean_generated_horoscope(raw, category="career"),
             "A steady plan pays off by evening.",
@@ -100,6 +198,16 @@ class FormattingTests(unittest.TestCase):
         self.assertEqual(
             clean_generated_horoscope(raw, category="general"),
             "A thoughtful conversation opens a helpful door this morning.",
+        )
+
+    def test_clean_generated_horoscope_drops_truncated_trailing_stub_paragraph(self):
+        raw = (
+            "Your patience anchors a delicate negotiation this afternoon.\n\n"
+            "When the evening"
+        )
+        self.assertEqual(
+            clean_generated_horoscope(raw, category="career"),
+            "Your patience anchors a delicate negotiation this afternoon.",
         )
 
     def test_clean_generated_horoscope_preserves_closing_quote_when_trimming_fragment(self):
@@ -121,7 +229,7 @@ class FormattingTests(unittest.TestCase):
 
     def test_clean_generated_horoscope_returns_empty_for_only_special_tokens(self):
         self.assertEqual(
-            clean_generated_horoscope("<|endoftext|><|category|> general"),
+            clean_generated_horoscope("<|im_start|>assistant\n<|im_end|><|endoftext|>"),
             "",
         )
 
@@ -164,7 +272,6 @@ class FormattingTests(unittest.TestCase):
                 )
 
     def test_infer_category_uses_word_boundaries(self):
-        # "extra", "hearty", "managed", "workmanship", "bandage" should not trigger partial matches.
         self.assertEqual(
             infer_category_from_question("Will an extra detour change my plans today?"),
             "general",

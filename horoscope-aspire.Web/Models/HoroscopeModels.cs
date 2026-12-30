@@ -11,7 +11,7 @@ public sealed record HoroscopeGenerateRequest
     public string? Sign { get; init; }
 
     [JsonPropertyName("temperature")]
-    public double Temperature { get; init; } = 0.9;
+    public double Temperature { get; init; } = 0.8;
 
     [JsonPropertyName("topP")]
     public double TopP { get; init; } = 0.95;
@@ -20,7 +20,7 @@ public sealed record HoroscopeGenerateRequest
     public int TopK { get; init; } = 40;
 
     [JsonPropertyName("maxNewTokens")]
-    public int MaxNewTokens { get; init; } = 160;
+    public int MaxNewTokens { get; init; } = 320;
 
     [JsonPropertyName("seed")]
     public int? Seed { get; init; }
@@ -38,7 +38,7 @@ public sealed record HoroscopeGenerateResponse
     public string? Sign { get; init; }
 
     [JsonPropertyName("model")]
-    public string Model { get; init; } = "shahp7575/gpt2-horoscopes";
+    public string Model { get; init; } = "Qwen/Qwen2.5-3B-Instruct-GGUF";
 
     [JsonPropertyName("device")]
     public string Device { get; init; } = "cpu";
@@ -59,7 +59,7 @@ public sealed record HoroscopeReadinessResponse
     public bool Loading { get; init; }
 
     [JsonPropertyName("model")]
-    public string Model { get; init; } = "shahp7575/gpt2-horoscopes";
+    public string Model { get; init; } = "Qwen/Qwen2.5-3B-Instruct-GGUF";
 
     [JsonPropertyName("device")]
     public string Device { get; init; } = "cpu";
@@ -97,7 +97,7 @@ public sealed record OracleAskRequest
     public string? Category { get; init; } = "auto";
 
     [JsonPropertyName("temperature")]
-    public double Temperature { get; init; } = 0.9;
+    public double Temperature { get; init; } = 0.8;
 
     [JsonPropertyName("topP")]
     public double TopP { get; init; } = 0.95;
@@ -106,7 +106,7 @@ public sealed record OracleAskRequest
     public int TopK { get; init; } = 40;
 
     [JsonPropertyName("maxNewTokens")]
-    public int MaxNewTokens { get; init; } = 150;
+    public int MaxNewTokens { get; init; } = 300;
 
     [JsonPropertyName("seed")]
     public int? Seed { get; init; }
@@ -130,7 +130,7 @@ public sealed record OracleAskResponse
     public string? Sign { get; init; }
 
     [JsonPropertyName("model")]
-    public string Model { get; init; } = "shahp7575/gpt2-horoscopes";
+    public string Model { get; init; } = "Qwen/Qwen2.5-3B-Instruct-GGUF";
 
     [JsonPropertyName("device")]
     public string Device { get; init; } = "cpu";

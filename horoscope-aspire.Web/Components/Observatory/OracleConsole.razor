@@ -69,7 +69,7 @@
             <p class="generation-hint" role="status" aria-live="polite">
                 @if (!ViewModel.Readiness.IsReady)
                 {
-                    <span>First-run warmup is loading <code>shahp7575/gpt2-horoscopes</code> into memory — this initial reading can take up to a minute before subsequent readings accelerate.</span>
+                    <span>First-run warmup is downloading (~2 GB) or loading <code>Qwen/Qwen2.5-3B-Instruct-GGUF</code> into memory — this initial reading can take a moment before subsequent readings accelerate.</span>
                 }
                 else
                 {

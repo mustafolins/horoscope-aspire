@@ -62,7 +62,7 @@ public class WebTests
         Assert.Multiple(() =>
         {
             Assert.That(root.ValueKind, Is.EqualTo(JsonValueKind.Object));
-            Assert.That(root.GetProperty("model").GetString(), Is.EqualTo("shahp7575/gpt2-horoscopes"));
+            Assert.That(root.GetProperty("model").GetString(), Is.EqualTo("Qwen/Qwen2.5-3B-Instruct-GGUF"));
             Assert.That(root.GetProperty("ready").ValueKind, Is.AnyOf(JsonValueKind.True, JsonValueKind.False));
             Assert.That(root.GetProperty("loading").ValueKind, Is.AnyOf(JsonValueKind.True, JsonValueKind.False));
             Assert.That(categories, Is.EquivalentTo(new[] { "general", "career", "love", "wellness", "birthday" }));

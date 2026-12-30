@@ -7,6 +7,29 @@ namespace horoscope_aspire.Tests;
 
 public class HoroscopeClientTests
 {
+    private const string DefaultModelId = "Qwen/Qwen2.5-3B-Instruct-GGUF";
+
+    [Test]
+    public void RequestAndResponseDefaultsMatchQwenContract()
+    {
+        var generateRequest = new HoroscopeGenerateRequest();
+        var askRequest = new OracleAskRequest();
+        var generateResponse = new HoroscopeGenerateResponse();
+        var readinessResponse = new HoroscopeReadinessResponse();
+        var askResponse = new OracleAskResponse();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(generateRequest.Temperature, Is.EqualTo(0.8));
+            Assert.That(generateRequest.MaxNewTokens, Is.EqualTo(320));
+            Assert.That(askRequest.Temperature, Is.EqualTo(0.8));
+            Assert.That(askRequest.MaxNewTokens, Is.EqualTo(300));
+            Assert.That(generateResponse.Model, Is.EqualTo(DefaultModelId));
+            Assert.That(readinessResponse.Model, Is.EqualTo(DefaultModelId));
+            Assert.That(askResponse.Model, Is.EqualTo(DefaultModelId));
+        });
+    }
+
     [Test]
     public async Task GetReadinessAsyncDeserializesReadyPayload()
     {
@@ -20,7 +43,7 @@ public class HoroscopeClientTests
                 {
                   "ready": true,
                   "loading": false,
-                  "model": "shahp7575/gpt2-horoscopes",
+                  "model": "Qwen/Qwen2.5-3B-Instruct-GGUF",
                   "device": "cpu",
                   "categories": ["general", "career", "love", "wellness", "birthday"],
                   "error": null
@@ -40,7 +63,7 @@ public class HoroscopeClientTests
             Assert.That(capturedRequest.RequestUri!.AbsolutePath, Is.EqualTo("/ready"));
             Assert.That(readiness.Ready, Is.True);
             Assert.That(readiness.Loading, Is.False);
-            Assert.That(readiness.Model, Is.EqualTo("shahp7575/gpt2-horoscopes"));
+            Assert.That(readiness.Model, Is.EqualTo("Qwen/Qwen2.5-3B-Instruct-GGUF"));
             Assert.That(readiness.Device, Is.EqualTo("cpu"));
             Assert.That(readiness.Categories, Has.Count.EqualTo(5));
             Assert.That(readiness.Error, Is.Null);
@@ -57,7 +80,7 @@ public class HoroscopeClientTests
                 {
                   "ready": false,
                   "loading": true,
-                  "model": "shahp7575/gpt2-horoscopes",
+                  "model": "Qwen/Qwen2.5-3B-Instruct-GGUF",
                   "device": "cpu",
                   "categories": ["general", "career", "love", "wellness", "birthday"],
                   "error": null
@@ -73,7 +96,7 @@ public class HoroscopeClientTests
         {
             Assert.That(readiness.Ready, Is.False);
             Assert.That(readiness.Loading, Is.True);
-            Assert.That(readiness.Model, Is.EqualTo("shahp7575/gpt2-horoscopes"));
+            Assert.That(readiness.Model, Is.EqualTo("Qwen/Qwen2.5-3B-Instruct-GGUF"));
         });
     }
 
@@ -118,7 +141,7 @@ public class HoroscopeClientTests
                   "horoscope": "A steady focus unlocks quiet momentum before evening.",
                   "category": "career",
                   "sign": "capricorn",
-                  "model": "shahp7575/gpt2-horoscopes",
+                  "model": "Qwen/Qwen2.5-3B-Instruct-GGUF",
                   "device": "cpu",
                   "seed": 4242,
                   "latencyMs": 312.5
@@ -163,7 +186,7 @@ public class HoroscopeClientTests
             Assert.That(result.Horoscope, Is.EqualTo("A steady focus unlocks quiet momentum before evening."));
             Assert.That(result.Category, Is.EqualTo("career"));
             Assert.That(result.Sign, Is.EqualTo("capricorn"));
-            Assert.That(result.Model, Is.EqualTo("shahp7575/gpt2-horoscopes"));
+            Assert.That(result.Model, Is.EqualTo("Qwen/Qwen2.5-3B-Instruct-GGUF"));
             Assert.That(result.Device, Is.EqualTo("cpu"));
             Assert.That(result.Seed, Is.EqualTo(4242));
             Assert.That(result.LatencyMs, Is.EqualTo(312.5).Within(0.01));
@@ -234,7 +257,7 @@ public class HoroscopeClientTests
                   "resolvedCategory": "career",
                   "categoryInferred": true,
                   "sign": "scorpio",
-                  "model": "shahp7575/gpt2-horoscopes",
+                  "model": "Qwen/Qwen2.5-3B-Instruct-GGUF",
                   "device": "cpu",
                   "seed": 5150,
                   "latencyMs": 428.5
@@ -283,7 +306,7 @@ public class HoroscopeClientTests
             Assert.That(result.ResolvedCategory, Is.EqualTo("career"));
             Assert.That(result.CategoryInferred, Is.True);
             Assert.That(result.Sign, Is.EqualTo("scorpio"));
-            Assert.That(result.Model, Is.EqualTo("shahp7575/gpt2-horoscopes"));
+            Assert.That(result.Model, Is.EqualTo("Qwen/Qwen2.5-3B-Instruct-GGUF"));
             Assert.That(result.Device, Is.EqualTo("cpu"));
             Assert.That(result.Seed, Is.EqualTo(5150));
             Assert.That(result.LatencyMs, Is.EqualTo(428.5).Within(0.01));

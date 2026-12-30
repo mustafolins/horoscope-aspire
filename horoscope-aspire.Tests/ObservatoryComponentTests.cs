@@ -20,12 +20,14 @@ public class ObservatoryComponentTests
         Assert.Multiple(() =>
         {
             Assert.That(cut.Find("#observatory-title").TextContent, Is.EqualTo("Celestial Observatory"));
+            Assert.That(cut.Find(".hero-lead").TextContent, Does.Contain("Qwen/Qwen2.5-3B-Instruct-GGUF"));
             Assert.That(cut.Find(".readiness-badge").ClassList, Contains.Item("status-warming"));
             Assert.That(cut.Find(".status-label").TextContent, Does.Contain("Warming"));
+            Assert.That(cut.Find(".status-subtext").TextContent, Does.Contain("Qwen2.5-3B-Instruct"));
         });
 
         await cut.InvokeAsync(() =>
-            viewModel.Readiness.MarkReadyFromGeneration("shahp7575/gpt2-horoscopes", "cpu"));
+            viewModel.Readiness.MarkReadyFromGeneration("Qwen/Qwen2.5-3B-Instruct-GGUF", "cpu"));
 
         cut.WaitForAssertion(() =>
         {
@@ -33,7 +35,7 @@ public class ObservatoryComponentTests
             {
                 Assert.That(cut.Find(".readiness-badge").ClassList, Contains.Item("status-ready"));
                 Assert.That(cut.Find(".status-label").TextContent, Does.Contain("Ready"));
-                Assert.That(cut.Find(".status-subtext").TextContent, Is.EqualTo("gpt2-horoscopes · cpu"));
+                Assert.That(cut.Find(".status-subtext").TextContent, Is.EqualTo("Qwen2.5-3B-Instruct · cpu"));
             });
         });
 
@@ -111,15 +113,16 @@ public class ObservatoryComponentTests
     {
         const string firstParagraph = "Quiet confidence opens an unexpected corridor today.";
         const string secondParagraph = "Follow the thread that rewards patience.";
+        const string thirdParagraph = "By dusk, a steady decision anchors your momentum.";
 
         var client = new StubHoroscopeClient
         {
             GenerateHandler = request => Task.FromResult(new HoroscopeGenerateResponse
             {
-                Horoscope = $"{firstParagraph}\n\n{secondParagraph}",
+                Horoscope = $"{firstParagraph}\n\n{secondParagraph}\n\n{thirdParagraph}",
                 Category = request.Category,
                 Sign = request.Sign,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = request.Seed ?? 9001,
                 LatencyMs = 412.0,
@@ -137,7 +140,8 @@ public class ObservatoryComponentTests
             var paragraphs = cut.FindAll(".reading-paragraph").Select(p => p.TextContent).ToList();
             Assert.Multiple(() =>
             {
-                Assert.That(paragraphs, Is.EqualTo(new[] { firstParagraph, secondParagraph }));
+                Assert.That(paragraphs, Is.EqualTo(new[] { firstParagraph, secondParagraph, thirdParagraph }));
+                Assert.That(cut.Find(".reading-telemetry").TextContent, Does.Contain("Qwen/Qwen2.5-3B-Instruct-GGUF"));
                 Assert.That(cut.Find(".journal-count").TextContent.Trim(), Is.EqualTo("1"));
                 Assert.That(cut.FindAll(".journal-card"), Has.Count.EqualTo(1));
                 Assert.That(cut.Find(".journal-card__snippet").TextContent, Does.Contain(firstParagraph));
@@ -182,15 +186,15 @@ public class ObservatoryComponentTests
         });
 
         cut.Find("#tuning-temperature").Input("1.25");
-        cut.Find("#tuning-max-tokens").Input("220");
+        cut.Find("#tuning-max-tokens").Input("400");
 
         cut.WaitForAssertion(() =>
         {
             Assert.Multiple(() =>
             {
                 Assert.That(viewModel.Tuning.Temperature, Is.EqualTo(1.25));
-                Assert.That(viewModel.Tuning.MaxNewTokens, Is.EqualTo(220));
-                Assert.That(cut.Find(".tuning-toggle__summary").TextContent, Does.Contain("Temp 1.25 · 220 tok"));
+                Assert.That(viewModel.Tuning.MaxNewTokens, Is.EqualTo(400));
+                Assert.That(cut.Find(".tuning-toggle__summary").TextContent, Does.Contain("Temp 1.25 · 400 tok"));
             });
         });
 
@@ -203,7 +207,7 @@ public class ObservatoryComponentTests
             {
                 Assert.That(viewModel.Tuning.Temperature, Is.EqualTo(OracleTuningViewModel.DefaultTemperature));
                 Assert.That(viewModel.Tuning.MaxNewTokens, Is.EqualTo(OracleTuningViewModel.DefaultMaxTokens));
-                Assert.That(cut.Find(".tuning-toggle__summary").TextContent, Does.Contain("Temp 0.90 · 160 tok"));
+                Assert.That(cut.Find(".tuning-toggle__summary").TextContent, Does.Contain("Temp 0.80 · 320 tok"));
             });
         });
     }
@@ -243,17 +247,18 @@ public class ObservatoryComponentTests
     {
         const string firstParagraph = "A bold step opens a wider horizon.";
         const string secondParagraph = "Stay steady as momentum builds.";
+        const string thirdParagraph = "Trust the quiet clarity that arrives tonight.";
 
         var client = new StubHoroscopeClient
         {
             AskHandler = request => Task.FromResult(new OracleAskResponse
             {
                 Question = request.Question,
-                Answer = $"{firstParagraph}\n\n{secondParagraph}",
+                Answer = $"{firstParagraph}\n\n{secondParagraph}\n\n{thirdParagraph}",
                 ResolvedCategory = "career",
                 CategoryInferred = true,
                 Sign = request.Sign,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = 7070,
                 LatencyMs = 345.0,
@@ -275,7 +280,8 @@ public class ObservatoryComponentTests
             {
                 Assert.That(cut.Find(".oracle-answer__question").TextContent, Does.Contain(prompt));
                 Assert.That(cut.Find(".answer-badge--category").TextContent, Does.Contain("Auto-routed → Career"));
-                Assert.That(paragraphs, Is.EqualTo(new[] { firstParagraph, secondParagraph }));
+                Assert.That(paragraphs, Is.EqualTo(new[] { firstParagraph, secondParagraph, thirdParagraph }));
+                Assert.That(cut.Find(".oracle-telemetry").TextContent, Does.Contain("Qwen/Qwen2.5-3B-Instruct-GGUF"));
                 Assert.That(cut.Find(".oracle-history__count").TextContent.Trim(), Is.EqualTo("1"));
                 Assert.That(cut.FindAll(".oracle-history__card"), Has.Count.EqualTo(1));
                 Assert.That(cut.Find(".oracle-history__question").TextContent, Does.Contain(prompt));
@@ -330,7 +336,7 @@ public class ObservatoryComponentTests
                 Horoscope = "Clear skies favor thoughtful momentum.",
                 Category = request.Category,
                 Sign = request.Sign,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = request.Seed ?? 1001,
                 LatencyMs = 240.0,
@@ -344,7 +350,7 @@ public class ObservatoryComponentTests
                 ResolvedCategory = request.Category is null or "auto" ? "career" : request.Category,
                 CategoryInferred = request.Category is null or "auto",
                 Sign = request.Sign,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Seed = request.Seed ?? 2002,
                 LatencyMs = 280.0,
@@ -355,7 +361,7 @@ public class ObservatoryComponentTests
             {
                 Ready = false,
                 Loading = true,
-                Model = "shahp7575/gpt2-horoscopes",
+                Model = "Qwen/Qwen2.5-3B-Instruct-GGUF",
                 Device = "cpu",
                 Categories = ["general", "career", "love", "wellness", "birthday"],
             });

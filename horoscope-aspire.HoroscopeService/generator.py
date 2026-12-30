@@ -1,14 +1,19 @@
 import asyncio
+import ctypes
+import importlib
 import logging
 import os
+from pathlib import Path
 import secrets
+import sys
 import time
 from dataclasses import dataclass
 from typing import Any
 
 from formatting import (
     SUPPORTED_CATEGORIES,
-    build_prompt,
+    build_horoscope_messages,
+    build_oracle_messages,
     clean_generated_horoscope,
     normalize_category,
     normalize_question,
@@ -17,19 +22,55 @@ from formatting import (
 )
 
 
-MODEL_ID = "shahp7575/gpt2-horoscopes"
+MODEL_ID = "Qwen/Qwen2.5-3B-Instruct-GGUF"
+MODEL_FILENAME = "qwen2.5-3b-instruct-q4_k_m.gguf"
 
 logger = logging.getLogger(__name__)
+
+_CUDA_PRELOAD_LIBS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("nvidia.cuda_runtime", ("libcudart.so.12",)),
+    ("nvidia.cublas", ("libcublasLt.so.12", "libcublas.so.12")),
+)
+_PRELOADED_CUDA_HANDLES: list[ctypes.CDLL] = []
+
+
+def _preload_cuda_libraries() -> None:
+    """Preload pip-installed NVIDIA CUDA shared libraries on Linux so llama_cpp resolves them."""
+    if sys.platform != "linux" or _PRELOADED_CUDA_HANDLES:
+        return
+
+    for package_name, lib_names in _CUDA_PRELOAD_LIBS:
+        try:
+            package = importlib.import_module(package_name)
+        except ImportError:
+            continue
+
+        package_paths = getattr(package, "__path__", None)
+        if not package_paths:
+            continue
+
+        for base_path in package_paths:
+            lib_dir = Path(base_path) / "lib"
+            if not lib_dir.is_dir():
+                continue
+            for lib_name in lib_names:
+                candidate = lib_dir / lib_name
+                if candidate.is_file():
+                    try:
+                        handle = ctypes.CDLL(str(candidate), mode=ctypes.RTLD_GLOBAL)
+                        _PRELOADED_CUDA_HANDLES.append(handle)
+                    except OSError as error:
+                        logger.debug("Could not preload %s: %s", candidate, error)
 
 
 @dataclass(frozen=True)
 class GenerationOptions:
     category: str = "general"
     sign: str | None = None
-    temperature: float = 0.9
+    temperature: float = 0.8
     top_p: float = 0.95
     top_k: int = 40
-    max_new_tokens: int = 160
+    max_new_tokens: int = 320
     seed: int | None = None
 
 
@@ -38,19 +79,24 @@ class OracleAskOptions:
     question: str
     sign: str | None = None
     category: str | None = "auto"
-    temperature: float = 0.9
+    temperature: float = 0.8
     top_p: float = 0.95
     top_k: int = 40
-    max_new_tokens: int = 150
+    max_new_tokens: int = 300
     seed: int | None = None
 
 
 class HoroscopeGenerator:
-    def __init__(self, model_id: str | None = None) -> None:
+    def __init__(
+        self,
+        model_id: str | None = None,
+        model_filename: str | None = None,
+    ) -> None:
         self._model_id = model_id or os.getenv("HOROSCOPE_MODEL_ID", MODEL_ID)
-        self._tokenizer: Any | None = None
-        self._model: Any | None = None
-        self._torch: Any | None = None
+        self._model_filename = model_filename or os.getenv(
+            "HOROSCOPE_MODEL_FILE", MODEL_FILENAME
+        )
+        self._llm: Any | None = None
         self._device = "cpu"
         self._load_lock = asyncio.Lock()
         self._inference_lock = asyncio.Lock()
@@ -62,8 +108,12 @@ class HoroscopeGenerator:
         return self._model_id
 
     @property
+    def model_filename(self) -> str:
+        return self._model_filename
+
+    @property
     def is_ready(self) -> bool:
-        return self._tokenizer is not None and self._model is not None
+        return self._llm is not None
 
     @property
     def is_loading(self) -> bool:
@@ -107,30 +157,61 @@ class HoroscopeGenerator:
                 raise
 
     def _load_sync(self) -> None:
-        import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        _preload_cuda_libraries()
 
-        requested_device = os.getenv("HOROSCOPE_DEVICE", "cpu").lower()
-        if requested_device == "auto":
-            self._device = "cuda" if torch.cuda.is_available() else "cpu"
-        elif requested_device == "cuda" and torch.cuda.is_available():
-            self._device = "cuda"
-        else:
-            self._device = "cpu"
+        from huggingface_hub import hf_hub_download
+        import llama_cpp
 
-        logger.info("Loading %s on %s", self._model_id, self._device)
+        requested_device = os.getenv("HOROSCOPE_DEVICE", "auto").strip().lower()
+        want_gpu = requested_device in ("auto", "cuda")
+        gpu_supported = bool(
+            want_gpu and llama_cpp.llama_supports_gpu_offload()
+        )
 
-        tokenizer = AutoTokenizer.from_pretrained(self._model_id)
-        if tokenizer.pad_token is None and tokenizer.eos_token is not None:
-            tokenizer.pad_token = tokenizer.eos_token
+        logger.info(
+            "Resolving GGUF model %s (%s)", self._model_id, self._model_filename
+        )
+        model_path = hf_hub_download(
+            repo_id=self._model_id,
+            filename=self._model_filename,
+        )
 
-        model = AutoModelForCausalLM.from_pretrained(self._model_id)
-        model.to(self._device)
-        model.eval()
+        if gpu_supported:
+            try:
+                logger.info(
+                    "Loading %s (%s) with GPU offload",
+                    self._model_id,
+                    self._model_filename,
+                )
+                self._llm = llama_cpp.Llama(
+                    model_path=model_path,
+                    n_ctx=2048,
+                    n_gpu_layers=-1,
+                    seed=-1,
+                    verbose=False,
+                )
+                self._device = "cuda"
+                logger.info("Horoscope model ready on %s", self._device)
+                return
+            except Exception as error:
+                logger.warning(
+                    "GPU offload initialization failed (%s); falling back to CPU.",
+                    error,
+                )
 
-        self._torch = torch
-        self._tokenizer = tokenizer
-        self._model = model
+        logger.info(
+            "Loading %s (%s) on cpu",
+            self._model_id,
+            self._model_filename,
+        )
+        self._llm = llama_cpp.Llama(
+            model_path=model_path,
+            n_ctx=2048,
+            n_gpu_layers=0,
+            seed=-1,
+            verbose=False,
+        )
+        self._device = "cpu"
         logger.info("Horoscope model ready on %s", self._device)
 
     async def generate_async(self, options: GenerationOptions) -> dict[str, object]:
@@ -140,11 +221,13 @@ class HoroscopeGenerator:
         effective_seed = (
             options.seed if options.seed is not None else secrets.randbelow(2**31 - 1)
         )
+        messages = build_horoscope_messages(category, sign)
 
         await self.load_async()
         async with self._inference_lock:
             horoscope_text = await asyncio.to_thread(
                 self._generate_sync,
+                messages,
                 category,
                 options.temperature,
                 options.top_p,
@@ -173,11 +256,13 @@ class HoroscopeGenerator:
         effective_seed = (
             options.seed if options.seed is not None else secrets.randbelow(2**31 - 1)
         )
+        messages = build_oracle_messages(question, resolved_category, sign)
 
         await self.load_async()
         async with self._inference_lock:
             answer_text = await asyncio.to_thread(
                 self._generate_sync,
+                messages,
                 resolved_category,
                 options.temperature,
                 options.top_p,
@@ -200,6 +285,7 @@ class HoroscopeGenerator:
 
     def _generate_sync(
         self,
+        messages: list[dict[str, str]],
         category: str,
         temperature: float,
         top_p: float,
@@ -207,48 +293,21 @@ class HoroscopeGenerator:
         max_new_tokens: int,
         seed: int,
     ) -> str:
-        prompt = build_prompt(category)
-        encoded = self._tokenizer(prompt, return_tensors="pt")
-        input_ids = encoded["input_ids"].to(self._device)
-        attention_mask = encoded["attention_mask"].to(self._device)
-        prompt_length = input_ids.shape[-1]
-
-        self._torch.manual_seed(seed)
-        if self._device == "cuda":
-            self._torch.cuda.manual_seed_all(seed)
-
-        pad_token_id = (
-            self._tokenizer.pad_token_id
-            if self._tokenizer.pad_token_id is not None
-            else self._tokenizer.eos_token_id
+        completion = self._llm.create_chat_completion(
+            messages=messages,
+            temperature=temperature,
+            top_p=top_p,
+            top_k=top_k,
+            max_tokens=max_new_tokens,
+            repeat_penalty=1.1,
+            seed=seed,
         )
-
-        with self._torch.inference_mode():
-            outputs = self._model.generate(
-                input_ids=input_ids,
-                attention_mask=attention_mask,
-                do_sample=True,
-                temperature=temperature,
-                top_p=top_p,
-                top_k=top_k,
-                max_new_tokens=max_new_tokens,
-                min_new_tokens=min(32, max_new_tokens),
-                repetition_penalty=1.12,
-                no_repeat_ngram_size=3,
-                pad_token_id=pad_token_id,
-                eos_token_id=self._tokenizer.eos_token_id,
-                num_return_sequences=1,
-            )
-
-        generated_tokens = outputs[0][prompt_length:]
-        decoded = self._tokenizer.decode(generated_tokens, skip_special_tokens=False)
-        cleaned = clean_generated_horoscope(decoded, category=category)
-        if not cleaned:
-            fallback = self._tokenizer.decode(
-                generated_tokens, skip_special_tokens=True
-            )
-            cleaned = clean_generated_horoscope(fallback, category=category)
-        return cleaned
+        choices = completion.get("choices") or []
+        raw_text = ""
+        if choices:
+            message = choices[0].get("message") or {}
+            raw_text = message.get("content") or ""
+        return clean_generated_horoscope(raw_text, category=category)
 
 
 def get_supported_categories() -> list[str]:

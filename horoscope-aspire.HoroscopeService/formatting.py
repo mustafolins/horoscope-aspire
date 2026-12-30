@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import re
 
 SUPPORTED_CATEGORIES: tuple[str, ...] = (
@@ -23,8 +24,151 @@ SUPPORTED_SIGNS: tuple[str, ...] = (
     "pisces",
 )
 
+
+@dataclass(frozen=True)
+class SignProfile:
+    id: str
+    name: str
+    element: str
+    modality: str
+    ruling_planet: str
+    motto: str
+
+
+SIGN_PROFILES: dict[str, SignProfile] = {
+    "aries": SignProfile(
+        id="aries",
+        name="Aries",
+        element="Fire",
+        modality="Cardinal",
+        ruling_planet="Mars",
+        motto="Bold initiative & spark",
+    ),
+    "taurus": SignProfile(
+        id="taurus",
+        name="Taurus",
+        element="Earth",
+        modality="Fixed",
+        ruling_planet="Venus",
+        motto="Grounded devotion & craft",
+    ),
+    "gemini": SignProfile(
+        id="gemini",
+        name="Gemini",
+        element="Air",
+        modality="Mutable",
+        ruling_planet="Mercury",
+        motto="Curiosity & quick wit",
+    ),
+    "cancer": SignProfile(
+        id="cancer",
+        name="Cancer",
+        element="Water",
+        modality="Cardinal",
+        ruling_planet="Moon",
+        motto="Intuition & shelter",
+    ),
+    "leo": SignProfile(
+        id="leo",
+        name="Leo",
+        element="Fire",
+        modality="Fixed",
+        ruling_planet="Sun",
+        motto="Radiance & generous heart",
+    ),
+    "virgo": SignProfile(
+        id="virgo",
+        name="Virgo",
+        element="Earth",
+        modality="Mutable",
+        ruling_planet="Mercury",
+        motto="Clarity & quiet precision",
+    ),
+    "libra": SignProfile(
+        id="libra",
+        name="Libra",
+        element="Air",
+        modality="Cardinal",
+        ruling_planet="Venus",
+        motto="Harmony & discerning grace",
+    ),
+    "scorpio": SignProfile(
+        id="scorpio",
+        name="Scorpio",
+        element="Water",
+        modality="Fixed",
+        ruling_planet="Pluto",
+        motto="Depth & transformation",
+    ),
+    "sagittarius": SignProfile(
+        id="sagittarius",
+        name="Sagittarius",
+        element="Fire",
+        modality="Mutable",
+        ruling_planet="Jupiter",
+        motto="Horizon & candid spirit",
+    ),
+    "capricorn": SignProfile(
+        id="capricorn",
+        name="Capricorn",
+        element="Earth",
+        modality="Cardinal",
+        ruling_planet="Saturn",
+        motto="Resolve & enduring ascent",
+    ),
+    "aquarius": SignProfile(
+        id="aquarius",
+        name="Aquarius",
+        element="Air",
+        modality="Fixed",
+        ruling_planet="Uranus",
+        motto="Vision & original currents",
+    ),
+    "pisces": SignProfile(
+        id="pisces",
+        name="Pisces",
+        element="Water",
+        modality="Mutable",
+        ruling_planet="Neptune",
+        motto="Empathy & dreaming tides",
+    ),
+}
+
+_CATEGORY_THEMES: dict[str, str] = {
+    "general": "overall life currents, timing, perspective, and everyday choices",
+    "career": "work, ambition, craft, leadership, collaboration, and financial momentum",
+    "love": "romance, emotional intimacy, devotion, attraction, and heartfelt relationships",
+    "wellness": "vitality, rest, nervous-system balance, grounding rituals, and physical energy",
+    "birthday": "solar return renewal, personal milestones, and the unfolding year ahead",
+}
+
+_OBSERVATORY_SYSTEM_PROMPT = (
+    "You are the resident astrologer of the Celestial Observatory. "
+    "Write evocative, richly textured, insightful readings in a warm, literary, grounded voice. "
+    "Always compose 2 to 3 complete paragraphs of plain prose. "
+    "Never use markdown headings, bullet points, numbered lists, bold or italic formatting, "
+    "category labels, emojis, meta-commentary, or disclaimers. "
+    "End cleanly on a complete sentence."
+)
+
+_CHATML_ASSISTANT_PREFIX_PATTERN = re.compile(
+    r"^(?:<\|im_start\|>\s*assistant\s*\n?)",
+    re.IGNORECASE,
+)
 _SPECIAL_TOKEN_PATTERN = re.compile(r"<\|[^|>]+\|>")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
+_INLINE_WHITESPACE_PATTERN = re.compile(r"[ \t]+")
+_PARAGRAPH_SPLIT_PATTERN = re.compile(r"\n\s*\n+")
+_MARKDOWN_HEADING_PATTERN = re.compile(r"^\s*#{1,6}\s+")
+_MARKDOWN_LIST_PATTERN = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+_MARKDOWN_BLOCKQUOTE_PATTERN = re.compile(r"^\s*>\s*")
+_MARKDOWN_BOLD_ITALIC_STAR_PATTERN = re.compile(r"\*{1,3}([^*\n]+?)\*{1,3}")
+_MARKDOWN_BOLD_UNDER_PATTERN = re.compile(r"_{2}([^_\n]+?)_{2}")
+_MARKDOWN_INLINE_CODE_PATTERN = re.compile(r"`([^`\n]+?)`")
+_PLACEHOLDER_LINE_PATTERN = re.compile(
+    r"^(?:\[\s*)?(?:blank\s+line|empty\s+line|new\s+paragraph)(?:\s*\])?[.:]?$|^[-*_]{3,}$",
+    re.IGNORECASE,
+)
 _SENTENCE_END_PATTERN = re.compile(r"[.!?][\"'\u201d\u2019)]*$")
 
 MIN_QUESTION_LENGTH = 3
@@ -98,9 +242,78 @@ def normalize_sign(sign: str | None) -> str | None:
     return normalized
 
 
-def build_prompt(category: str) -> str:
-    normalized = normalize_category(category)
-    return f"<|category|> {normalized} <|horoscope|>"
+def get_sign_profile(sign: str | None) -> SignProfile | None:
+    normalized = normalize_sign(sign)
+    if normalized is None:
+        return None
+    return SIGN_PROFILES[normalized]
+
+
+def _format_sign_context(profile: SignProfile | None) -> str:
+    if profile is None:
+        return (
+            "Zodiac Sign: Universal sky (no specific sign selected — speak to the "
+            "broader celestial weather without naming a single zodiac sign)."
+        )
+    return (
+        f"Zodiac Sign: {profile.name} ({profile.modality} {profile.element}, "
+        f"ruled by {profile.ruling_planet}; essence: {profile.motto}). "
+        f"Weave {profile.name}'s {profile.element.lower()} nature, {profile.ruling_planet} "
+        f"influence, and core spirit naturally into the reading."
+    )
+
+
+def build_horoscope_messages(
+    category: str,
+    sign: str | None = None,
+) -> list[dict[str, str]]:
+    normalized_category = normalize_category(category)
+    profile = get_sign_profile(sign)
+    theme = _CATEGORY_THEMES[normalized_category]
+    sign_context = _format_sign_context(profile)
+
+    user_prompt = (
+        f"Compose a Celestial Observatory {normalized_category} horoscope reading "
+        f"centered on {theme}.\n"
+        f"{sign_context}\n"
+        "Write 2 to 3 evocative plain-prose paragraphs. "
+        "Offer vivid imagery and concrete, thoughtful guidance without headings, lists, "
+        "markdown formatting, or disclaimers."
+    )
+
+    return [
+        {"role": "system", "content": _OBSERVATORY_SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+def build_oracle_messages(
+    question: str,
+    category: str,
+    sign: str | None = None,
+) -> list[dict[str, str]]:
+    normalized_question = normalize_question(question)
+    normalized_category = normalize_category(category)
+    profile = get_sign_profile(sign)
+    theme = _CATEGORY_THEMES[normalized_category]
+    sign_context = _format_sign_context(profile)
+
+    user_prompt = (
+        "A seeker approaches the Celestial Observatory Oracle with a personal question.\n"
+        f'Seeker Question: "{normalized_question}"\n'
+        f"Focus Lens: {normalized_category} ({theme}).\n"
+        f"{sign_context}\n"
+        "Directly and thoughtfully answer the seeker's specific question in 2 to 3 "
+        "evocative plain-prose paragraphs. "
+        "Blend celestial symbolism with grounded, actionable reflection tailored to "
+        "their question and sign. Do not use headings, bullet lists, markdown syntax, "
+        "or meta-commentary."
+    )
+
+    return [
+        {"role": "system", "content": _OBSERVATORY_SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
 
 
 def normalize_question(question: str) -> str:
@@ -143,11 +356,26 @@ def resolve_oracle_category(
     return normalize_category(cleaned), False
 
 
-def clean_generated_horoscope(raw_text: str, category: str | None = None) -> str:
-    text = raw_text
+def _clean_markdown_line(line: str) -> str:
+    cleaned = _MARKDOWN_HEADING_PATTERN.sub("", line)
+    cleaned = _MARKDOWN_BLOCKQUOTE_PATTERN.sub("", cleaned)
+    cleaned = _MARKDOWN_LIST_PATTERN.sub("", cleaned)
+    cleaned = _MARKDOWN_BOLD_ITALIC_STAR_PATTERN.sub(r"\1", cleaned)
+    cleaned = _MARKDOWN_BOLD_UNDER_PATTERN.sub(r"\1", cleaned)
+    cleaned = _MARKDOWN_INLINE_CODE_PATTERN.sub(r"\1", cleaned)
+    cleaned = cleaned.replace("**", "").replace("__", "")
+    cleaned = _INLINE_WHITESPACE_PATTERN.sub(" ", cleaned).strip()
+    if _PLACEHOLDER_LINE_PATTERN.match(cleaned):
+        return ""
+    return cleaned
 
-    # If the decoded text starts with the prompt header, keep only what follows <|horoscope|>.
+
+def clean_generated_horoscope(raw_text: str, category: str | None = None) -> str:
+    text = raw_text.replace("\r\n", "\n").replace("\r", "\n")
+
+    # Strip any leaked leading ChatML assistant header or legacy prompt header.
     stripped = text.lstrip()
+    stripped = _CHATML_ASSISTANT_PREFIX_PATTERN.sub("", stripped)
     horoscope_marker = "<|horoscope|>"
     if stripped.startswith(horoscope_marker):
         text = stripped[len(horoscope_marker) :]
@@ -161,30 +389,61 @@ def clean_generated_horoscope(raw_text: str, category: str | None = None) -> str
         )
         if before_eot and before_next_category:
             text = stripped[horoscope_index + len(horoscope_marker) :]
+        else:
+            text = stripped
+    else:
+        text = stripped
 
-    # Stop at the first end-of-text or next category delimiter if the model starts a new sample.
-    for stop_token in ("<|endoftext|>", "<|category|>"):
+    # Stop at the first ChatML/Qwen end-of-turn or next-sample delimiter.
+    for stop_token in ("<|im_end|>", "<|im_start|>", "<|endoftext|>", "<|category|>"):
         if stop_token in text:
             text = text.split(stop_token, 1)[0]
 
     text = _SPECIAL_TOKEN_PATTERN.sub(" ", text)
-    text = _WHITESPACE_PATTERN.sub(" ", text).strip()
+
+    raw_paragraphs = _PARAGRAPH_SPLIT_PATTERN.split(text.strip())
+    paragraphs: list[str] = []
+    for block in raw_paragraphs:
+        cleaned_lines = [
+            cleaned
+            for line in block.split("\n")
+            if (cleaned := _clean_markdown_line(line))
+        ]
+        if cleaned_lines:
+            paragraphs.append(" ".join(cleaned_lines))
+
+    if not paragraphs:
+        return ""
 
     if category:
         prefix = category.strip().lower()
-        if text.lower().startswith(f"{prefix}:"):
-            text = text[len(prefix) + 1 :].strip()
+        if paragraphs[0].lower().startswith(f"{prefix}:"):
+            remainder = paragraphs[0][len(prefix) + 1 :].strip()
+            if remainder:
+                paragraphs[0] = remainder
+            else:
+                paragraphs.pop(0)
 
-    if not text:
+    if not paragraphs:
         return ""
 
     # Trim an incomplete trailing fragment when generation hits the token cap mid-sentence.
-    if not _SENTENCE_END_PATTERN.search(text):
-        last_boundary = max(text.rfind("."), text.rfind("!"), text.rfind("?"))
+    last_paragraph = paragraphs[-1]
+    if not _SENTENCE_END_PATTERN.search(last_paragraph):
+        last_boundary = max(
+            last_paragraph.rfind("."),
+            last_paragraph.rfind("!"),
+            last_paragraph.rfind("?"),
+        )
         if last_boundary >= 24:
             end_index = last_boundary + 1
-            while end_index < len(text) and text[end_index] in "\"'\u201d\u2019)":
+            while (
+                end_index < len(last_paragraph)
+                and last_paragraph[end_index] in "\"'\u201d\u2019)"
+            ):
                 end_index += 1
-            text = text[:end_index].strip()
+            paragraphs[-1] = last_paragraph[:end_index].strip()
+        elif len(paragraphs) > 1:
+            paragraphs.pop()
 
-    return text
+    return "\n\n".join(paragraphs)

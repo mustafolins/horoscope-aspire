@@ -6,10 +6,10 @@ public sealed class OracleTuningViewModel : ViewModelBase
 {
     public const double MinTemperature = 0.4;
     public const double MaxTemperature = 1.3;
-    public const double DefaultTemperature = 0.9;
-    public const int MinMaxTokens = 80;
-    public const int MaxMaxTokens = 240;
-    public const int DefaultMaxTokens = 160;
+    public const double DefaultTemperature = 0.8;
+    public const int MinMaxTokens = 120;
+    public const int MaxMaxTokens = 480;
+    public const int DefaultMaxTokens = 320;
 
     private HoroscopeCategory _selectedCategory = HoroscopeCatalog.Categories[0];
     private bool _isDailyMode = true;

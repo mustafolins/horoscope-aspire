@@ -28,10 +28,10 @@ class GenerateHoroscopeRequest(BaseModel):
 
     category: str = Field(default="general")
     sign: str | None = Field(default=None)
-    temperature: float = Field(default=0.9, ge=0.2, le=1.5)
+    temperature: float = Field(default=0.8, ge=0.2, le=1.5)
     top_p: float = Field(default=0.95, alias="topP", ge=0.1, le=1.0)
     top_k: int = Field(default=40, alias="topK", ge=1, le=100)
-    max_new_tokens: int = Field(default=160, alias="maxNewTokens", ge=40, le=260)
+    max_new_tokens: int = Field(default=320, alias="maxNewTokens", ge=80, le=512)
     seed: int | None = Field(default=None, ge=0, le=2_147_483_647)
 
 
@@ -41,10 +41,10 @@ class AskOracleRequest(BaseModel):
     question: str
     sign: str | None = Field(default=None)
     category: str | None = Field(default="auto")
-    temperature: float = Field(default=0.9, ge=0.2, le=1.5)
+    temperature: float = Field(default=0.8, ge=0.2, le=1.5)
     top_p: float = Field(default=0.95, alias="topP", ge=0.1, le=1.0)
     top_k: int = Field(default=40, alias="topK", ge=1, le=100)
-    max_new_tokens: int = Field(default=150, alias="maxNewTokens", ge=40, le=260)
+    max_new_tokens: int = Field(default=300, alias="maxNewTokens", ge=80, le=512)
     seed: int | None = Field(default=None, ge=0, le=2_147_483_647)
 
 
